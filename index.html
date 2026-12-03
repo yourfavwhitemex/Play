@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Arcade</title>
+<meta name="description" content="Every game, one cabinet: GOLFFELLAS, OPEN HOUSE '96, FLOODED LA and The Fernando Mendoza Experience.">
+<meta name="theme-color" content="#120b22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="The Arcade">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="The Arcade">
+<meta property="og:description" content="Every game, one cabinet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: late-night arcade, playful but tidy, same '96 pixel world as the games
+   IDEA: an arcade cabinet's game-select screen, each game a lit cabinet screen
+   PICTURE: glowing marquee over a floor of CRT tiles, each with its own scene
+   COLOUR and TYPE: deep plum night, sodium gold, hot pink; Pixelify Sans + Silkscreen
+   LAYOUT: marquee band, filter chips, big "Live" row of 3, then the workshop grid */
+:root{color-scheme:dark;--bg:#120b22;--bg2:#1c1235;--ink:#f6f1ff;--dim:#b9addf;--gold:#ffc83d;--pink:#ff4f9a;--line:#3a2a63}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(ellipse 120% 60% at 50% 0,#2b1653 0,var(--bg) 60%);color:var(--ink);font:17px/1.5 'Pixelify Sans',ui-monospace,monospace;overflow-x:clip;min-height:100vh}
+a{color:inherit}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.px{box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line)}
+
+/* marquee */
+.marquee{position:relative;margin:clamp(8px,3vw,28px) auto 0;padding:clamp(22px,4vw,40px) 16px clamp(18px,3vw,30px);text-align:center;background:linear-gradient(#2a1550,#170c30);border-radius:4px;overflow:hidden}
+.marquee::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(255,200,61,.12) 22px 26px);pointer-events:none}
+.bulbs{position:absolute;left:0;right:0;height:10px;display:flex;justify-content:space-around}
+.bulbs.t{top:8px}.bulbs.b{bottom:8px}
+.bulbs i{width:8px;height:8px;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:blink 1.2s steps(1) infinite}
+.bulbs i:nth-child(2n){animation-delay:.6s}
+@keyframes blink{50%{opacity:.25;box-shadow:none}}
+h1{margin:0;font:700 clamp(44px,11vw,104px)/.95 'Pixelify Sans',monospace;letter-spacing:2px;color:var(--gold);text-shadow:4px 4px 0 var(--pink),8px 8px 0 #4a1f7a;text-wrap:balance}
+.sub{margin:14px 0 0;font:400 clamp(13px,2.4vw,16px)/1.3 'Silkscreen',monospace;color:var(--dim)}
+.sub b{color:var(--ink);font-weight:400}
+
+/* controls */
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:400 14px 'Silkscreen',monospace;min-height:44px;padding:0 16px;background:var(--bg2);color:var(--dim);border:0;cursor:pointer;border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
+.chip[aria-pressed=true]{background:var(--gold);color:#1a0f00;box-shadow:inset 0 -4px 0 #c4901a}
+.chip:focus-visible,.card:focus-visible,#q:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+#q{font:16px 'Pixelify Sans',monospace;min-height:44px;padding:0 14px;width:min(260px,100%);background:#0b0616;color:var(--ink);border:0;border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
+#q::placeholder{color:#8c80b5}
+
+/* sections */
+h2{font:400 clamp(16px,2.6vw,20px)/1.2 'Silkscreen',monospace;margin:34px 0 4px;color:var(--ink);display:flex;align-items:center;gap:10px}
+h2 .dot{width:12px;height:12px;background:var(--pink);box-shadow:0 0 10px var(--pink)}
+h2 .dot.g{background:#58f29a;box-shadow:0 0 10px #58f29a}
+.note{margin:0 0 16px;color:var(--dim);font-size:15px}
+.grid{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.grid.live{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+
+/* cards */
+.card{display:flex;flex-direction:column;text-decoration:none;background:var(--bg2);border-radius:4px;padding:10px;transition:transform .15s steps(3)}
+.card:hover{transform:translateY(-4px)}
+.scr{position:relative;aspect-ratio:4/3;border-radius:10px/14px;overflow:hidden;background:#07040f;box-shadow:inset 0 0 0 4px #07040f,inset 0 0 28px rgba(0,0,0,.6)}
+.scr .bgi{position:absolute;inset:-20%;width:140%;height:140%;object-fit:cover;filter:blur(18px) brightness(.55) saturate(1.3)}
+.scr .ico{position:absolute;top:50%;left:50%;height:78%;width:auto;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;box-shadow:0 10px 24px rgba(0,0,0,.55),0 0 0 3px rgba(255,255,255,.12)}
+.scr::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px);pointer-events:none}
+.tag{position:absolute;top:10px;left:10px;z-index:1;font:400 11px 'Silkscreen',monospace;padding:4px 7px;background:#58f29a;color:#04210f}
+.tag.w{background:var(--gold);color:#1a0f00}
+.meta{padding:12px 4px 4px;display:flex;flex-direction:column;gap:4px;flex:1}
+.name{font:700 22px/1.05 'Pixelify Sans',monospace;color:var(--ink)}
+.live .name{font-size:clamp(24px,3vw,30px)}
+.desc{color:var(--dim);font-size:15px;line-height:1.35}
+.go{margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:400 12px 'Silkscreen',monospace;color:var(--gold)}
+.go span:last-child{color:#8c80b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--dim);padding:20px 0;display:none}
+footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padding:30px 16px 40px}
+@media(prefers-reduced-motion:reduce){.bulbs i{animation:none}.card{transition:none}}
+@media(max-width:600px){.bar{flex-direction:column;align-items:stretch}#q{width:100%}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header class="marquee px">
+    <div class="bulbs t" aria-hidden="true"></div>
+    <h1>THE ARCADE</h1>
+    <p class="sub">Every game, one cabinet · <b>victorianuestra.com</b></p>
+    <div class="bulbs b" aria-hidden="true"></div>
+  </header>
+
+  <div class="bar">
+    <div class="chips" role="group" aria-label="Filter games">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="live" aria-pressed="false">Live</button>
+      <button class="chip" data-f="wip" aria-pressed="false">Workshop</button>
+    </div>
+    <input id="q" type="search" placeholder="Find a game…" aria-label="Find a game" autocomplete="off">
+  </div>
+
+  <section id="s-live">
+    <h2><span class="dot g"></span>Now playing</h2>
+    <p class="note">Playable on any phone. Share these links with anyone.</p>
+    <div class="grid live" id="live"></div>
+  </section>
+
+</div>
+<footer>Insert coin to continue · <span id="count"></span></footer>
+
+<script>
+{
+const games=[
+ {n:'GOLFFELLAS',d:'Cart Path Only: Arizona. The crew takes on the three-hole Arizona Desert Cup, or races the clock in Cart Dash.',i:'golffellas',live:'https://golffellas.victorianuestra.com'},
+ {n:"OPEN HOUSE '96",d:'Lauren works the listings, starting with The Bungalow.',i:'openhouse96',live:'https://openhouse96.victorianuestra.com'},
+ {n:'FLOODED LA',d:'Outrun the flood. Beat the bell. Rain-soaked Downtown LA.',i:'floodedla',live:'https://floodedla.victorianuestra.com'},
+ {n:'The Fernando Mendoza Experience',d:'A pixel football career on and off the field.',i:'mendoza',live:'https://mendozaexperience.victorianuestra.com'}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const host=u=>u.replace(/^https:\/\//,'');
+const card=g=>`<a class="card px" href="${esc(g.live)}" >
+ <div class="scr"><img class="bgi" src="icons/${g.i}.png" alt=""><img class="ico" src="icons/${g.i}.png" alt="${esc(g.n)} icon" width="180" height="180"></div>
+ <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.d)}</span>
+ <span class="go"><span>▶ PLAY</span><span>${esc(host(g.live))}</span></span></div></a>`;
+document.getElementById('live').innerHTML=games.map(card).join('');
+document.getElementById('count').textContent=games.length+' games';
+for(const b of document.querySelectorAll('.bulbs'))b.innerHTML='<i></i>'.repeat(18);
+}
+</script>
+</body>
+</html>
