@@ -14,10 +14,15 @@ To add a game: put its 180×180 app icon in `icons/` and add an entry to the `ga
 ## Look and feel
 
 - Logo and app icons: a pixel arcade cabinet (`logo.png`, `favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512*.png`), plus `og-image.png` for link previews.
+- Each cabinet screen is a small living pixel scene behind the game's icon (`cabinets.js`): rain over downtown for FLOODED LA, an Arizona fairway at sundown for GOLFFELLAS, a sunny valley street with the OPEN sign out for OPEN HOUSE '96, and a night stadium for Mendoza. Idle cabinets run dim; hovering or tabbing to one (or scrolling it to the middle of a phone screen) powers its lights up.
+- Arrow keys move between cabinets; Enter plays.
 - Picking a game: a coin burst, then a pixel iris closes on its icon before the game loads. Tapping the marquee sets off fireworks.
+
+To add a game's scene: write a painter in `cabinets.js`, add it to `SCENES` under the game's icon name.
 
 ## Credits
 
 - Effects: [pixelfx](https://github.com/patch-gg/pixelfx) (MIT), in `vendor/pixelfx/` with its LICENSE and NOTICE.
 - Iris transition: adapted from [Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader) (CC0).
-- Sounds: Kenney Interface Sounds (CC0), `sfx/`.
+- Cabinet scenes: painted with the [Pixel Worlds](https://github.com/finktheartist/pixel-worlds) kit (MIT), in `vendor/pixel-worlds/` with its LICENSE. The power-driven lighting follows the [LutLight2D](https://github.com/NullTale/LutLight2D) palette-lighting idea (technique only).
+- Sounds: HAP 8-Bit SFX & Music Pack V2 by Hunter Audio Production, `sfx/` (see `sfx/NOTICE.txt`; these files aren't for reuse on their own).

@@ -75,20 +75,28 @@ h2 .dot.g{background:#58f29a;box-shadow:0 0 10px #58f29a}
 .card{display:flex;flex-direction:column;text-decoration:none;background:var(--bg2);border-radius:4px;padding:10px;transition:transform .15s steps(3)}
 .card:hover{transform:translateY(-4px)}
 .scr{position:relative;aspect-ratio:4/3;border-radius:10px/14px;overflow:hidden;background:#07040f;box-shadow:inset 0 0 0 4px #07040f,inset 0 0 28px rgba(0,0,0,.6)}
-.scr .bgi{position:absolute;inset:-20%;width:140%;height:140%;object-fit:cover;filter:blur(18px) brightness(.55) saturate(1.3)}
-.scr .ico{position:absolute;top:50%;left:50%;height:78%;width:auto;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;box-shadow:0 10px 24px rgba(0,0,0,.55),0 0 0 3px rgba(255,255,255,.12)}
-.scr::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px);pointer-events:none}
-.tag{position:absolute;top:10px;left:10px;z-index:1;font:400 11px 'Silkscreen',monospace;padding:4px 7px;background:#58f29a;color:#04210f}
+.scr .world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
+.scr .ico{position:absolute;z-index:1;top:50%;left:50%;height:54%;width:auto;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;box-shadow:0 8px 0 rgba(0,0,0,.45),0 0 0 3px #07040f,0 0 0 5px rgba(255,255,255,.14);transition:transform .2s steps(3),box-shadow .2s steps(3)}
+.card.on .ico{transform:translate(-50%,-56%) scale(1.04);box-shadow:0 12px 0 rgba(0,0,0,.4),0 0 0 3px #07040f,0 0 0 5px var(--gold)}
+.card.on{--line:var(--gold)}
+.card.on .go span:first-child{animation:blink 1s steps(1) infinite}
+.scr .pwr{position:absolute;z-index:2;right:10px;bottom:9px;width:6px;height:6px;background:#3a2a63}
+.card.on .scr .pwr{background:#58f29a;box-shadow:0 0 6px #58f29a}
+.scr::after{content:"";position:absolute;z-index:3;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 4px),radial-gradient(ellipse at 50% 45%,transparent 60%,rgba(0,0,0,.45));pointer-events:none}
+.tag{position:absolute;z-index:4;top:10px;left:10px;z-index:1;font:400 11px 'Silkscreen',monospace;padding:4px 7px;background:#58f29a;color:#04210f}
 .tag.w{background:var(--gold);color:#1a0f00}
 .meta{padding:12px 4px 4px;display:flex;flex-direction:column;gap:4px;flex:1}
 .name{font:700 22px/1.05 'Pixelify Sans',monospace;color:var(--ink)}
 .live .name{font-size:clamp(24px,3vw,30px)}
 .desc{color:var(--dim);font-size:15px;line-height:1.35}
 .go{margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:400 12px 'Silkscreen',monospace;color:var(--gold)}
+.go span:first-child{white-space:nowrap;flex:none}
 .go span:last-child{color:#8c80b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--dim);padding:20px 0;display:none}
 footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padding:30px 16px 40px}
-@media(prefers-reduced-motion:reduce){.bulbs i{animation:none}.card{transition:none}}
+@media(prefers-reduced-motion:reduce){.bulbs i,.card.on .go span:first-child{animation:none}.card,.scr .ico{transition:none}}
+.hint{font:400 11px 'Silkscreen',monospace;color:#8c80b5;margin:-8px 0 14px}
+@media(hover:none){.hint{display:none}}
 @media(max-width:600px){.bar{flex-wrap:nowrap}#q{flex:1;width:auto}#snd{min-width:0;padding:0 12px;font-size:12px}}
 </style>
 </head>
@@ -110,6 +118,7 @@ footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padd
   <section id="s-live">
     <h2><span class="dot g"></span>Now playing</h2>
     <p class="note">Playable on any phone. Share these links with anyone.</p>
+    <p class="hint">← → to pick · Enter to play</p>
     <div class="grid live" id="live"></div>
     <p class="empty" id="none">No game by that name yet.</p>
   </section>
@@ -120,6 +129,7 @@ footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padd
 
 <script type="module">
 import { play, setSound, soundIsOn, fireworkAt, burstAt, irisTo } from "./arcade-fx.js";
+import { mountCabinets } from "./cabinets.js";
 const games=[
  {n:'GOLFFELLAS',d:'Cart Path Only: Arizona. The crew takes on the three-hole Arizona Desert Cup, or races the clock in Cart Dash.',i:'golffellas',live:'https://golffellas.victorianuestra.com'},
  {n:"OPEN HOUSE '96",d:'Lauren works the listings, starting with The Bungalow.',i:'openhouse96',live:'https://openhouse96.victorianuestra.com'},
@@ -128,14 +138,27 @@ const games=[
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const host=u=>u.replace(/^https:\/\//,'');
-const card=g=>`<a class="card px" href="${esc(g.live)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
- <div class="scr"><img class="bgi" src="icons/${g.i}.png" alt=""><img class="ico" src="icons/${g.i}.png" alt="${esc(g.n)} icon" width="180" height="180"></div>
+const card=g=>`<a class="card px" href="${esc(g.live)}" data-scene="${esc(g.i)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
+ <div class="scr"><img class="ico" src="icons/${g.i}.png" alt="${esc(g.n)} icon" width="180" height="180"><i class="pwr"></i></div>
  <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.d)}</span>
  <span class="go"><span>▶ PLAY</span><span>${esc(host(g.live))}</span></span></div></a>`;
 const grid=document.getElementById('live');
 grid.innerHTML=games.map(card).join('');
 document.getElementById('count').textContent=games.length+' games';
 for(const b of document.querySelectorAll('.bulbs'))b.innerHTML='<i></i>'.repeat(18);
+
+// living cabinet screens (cabinets.js); a select blip when one powers up under the pointer or keyboard
+let blipAt=0;
+mountCabinets(grid.querySelectorAll('.card'),()=>{const n=performance.now(); if(n-blipAt>120&&matchMedia('(hover: hover)').matches){blipAt=n;play('hap-select',.3)}});
+
+// arrow keys move between cabinets, like a game-select screen
+grid.addEventListener('keydown',e=>{
+  const cs=[...grid.querySelectorAll('.card')].filter(c=>c.style.display!=='none'), i=cs.indexOf(document.activeElement);
+  if(i<0) return;
+  const cols=Math.max(1,cs.filter(c=>c.offsetTop===cs[0].offsetTop).length);
+  const d={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key]; if(!d) return;
+  const n=cs[i+d]; if(n){e.preventDefault();n.focus()}
+});
 
 // search
 const q=document.getElementById('q'), none=document.getElementById('none');
@@ -149,7 +172,7 @@ q.addEventListener('input',()=>{
 const snd=document.getElementById('snd');
 const paint=()=>{snd.setAttribute('aria-pressed',soundIsOn());snd.textContent=soundIsOn()?'♪ ON':'♪ OFF';snd.setAttribute('aria-label',soundIsOn()?'Sound on':'Sound off')};
 paint();
-snd.addEventListener('click',()=>{setSound(!soundIsOn());paint();play('click_002')});
+snd.addEventListener('click',()=>{setSound(!soundIsOn());paint();play('hap-click')});
 
 // insert coin: a burst on the cabinet, then the iris closes on it and the game loads
 let going=false;
@@ -157,8 +180,8 @@ grid.addEventListener('click',e=>{
   const a=e.target.closest('a.card'); if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
   e.preventDefault(); if(going) return; going=true;
   const r=a.querySelector('.ico').getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
-  play('confirmation_002'); burstAt(x,y);
-  setTimeout(()=>irisTo(x,y,()=>{going=false;location.href=a.href},.5),320);
+  play('hap-coin',.5); burstAt(x,y);
+  setTimeout(()=>{play('hap-start',.5);irisTo(x,y,()=>{going=false;location.href=a.href},.5)},320);
 });
 addEventListener('pageshow',()=>{going=false});
 
@@ -166,7 +189,7 @@ addEventListener('pageshow',()=>{going=false});
 const mq=document.querySelector('.marquee');
 const boom=(k,side)=>{const r=mq.getBoundingClientRect();const f=side===undefined?.15+.7*Math.random():side;fireworkAt(r.left+r.width*f,r.top+r.height*.4,k)};
 let k=0;
-mq.addEventListener('click',()=>{play('maximize_006',.45);boom(k++)});
+mq.addEventListener('click',()=>{play('hap-boom',.4);boom(k++)});
 setTimeout(()=>boom(k++,.1),400); setTimeout(()=>boom(k++,.9),1100);
 </script>
 </body>

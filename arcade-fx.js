@@ -2,7 +2,7 @@
 // Fireworks and the coin burst are pixelfx effects (github.com/patch-gg/pixelfx, MIT; see vendor/pixelfx/NOTICE.md).
 // The launch iris is the shape reveal from Universal-Transition-Shader (github.com/cashew-olddew, CC0),
 // redrawn with a Bayer-dithered edge and gold rim, the same one FLOODED LA uses.
-// Sounds: Kenney Interface Sounds (CC0), sfx/LICENSE-kenney-interface-sounds.txt.
+// Sounds: HAP 8-Bit SFX & Music Pack V2 (Hunter Audio Production), used under its game license, see sfx/NOTICE.txt.
 import { createFrame, clearFrame, createFx, composite } from "./vendor/pixelfx/src/core/index.js";
 import * as firework from "./vendor/pixelfx/src/fx/explosions/firework-burst.js";
 import * as burst from "./vendor/pixelfx/src/fx/pickups/collect-burst.js";
@@ -28,7 +28,7 @@ const KEY = "arcade-sound";
 let soundOn = true;
 try { soundOn = localStorage.getItem(KEY) !== "off"; } catch {}
 const clips = {};
-for (const n of ["click_002", "confirmation_002", "maximize_006"]) {
+for (const n of ["hap-select", "hap-click", "hap-coin", "hap-start", "hap-boom"]) {
   const a = new Audio(`sfx/${n}.mp3`); a.preload = "auto"; clips[n] = a;
 }
 export function play(n, vol = 0.6) {
