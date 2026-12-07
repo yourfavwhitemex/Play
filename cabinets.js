@@ -1,0 +1,264 @@
+// cabinets.js: a small living pixel scene on each game's cabinet screen.
+//
+// Painted with the Pixel Worlds kit (github.com/finktheartist/pixel-worlds, MIT, see vendor/pixel-worlds/LICENSE):
+// paint smooth in true colours, multiply by the light, crush every pixel to one fixed palette with a 4x4 dither.
+// The lighting follows the LutLight2D idea (github.com/NullTale/LutLight2D, technique only, no code): one number
+// per cabinet, its power, drives every light in the scene, and the palette lookup keeps the result in '96 colours.
+// Idle cabinets run dim in attract mode. Hover, focus or (on a phone) scrolling one to the middle powers it up.
+import "./vendor/pixel-worlds/kit.js";
+
+const W = 128, H = 96;
+const PAL = [
+  "#04030a", "#0b0618", "#120b22", "#1c1235", "#2b1653", "#3a2a63", "#4a1f7a",
+  "#0b0a24", "#1d1f4a", "#2a2d55", "#3a3f70", "#1a3a7a", "#2f5fae", "#4fa8f0", "#6fa8ff", "#8ea6e0", "#6ec6ff", "#bfe8ff", "#e4f4ff",
+  "#701560", "#b0228f", "#ff4f9a", "#ff9ccb", "#f6b6c6", "#5a4a8a", "#7a7ab8", "#9a8ad0", "#b9addf",
+  "#3a1d02", "#7a4206", "#c4800f", "#ff7a3d", "#ffc83d", "#ffe08a", "#fff4cc", "#c4502a", "#8a3a4a", "#6a2a4a",
+  "#8a5a2a", "#c47a3a", "#a8602e", "#f4d6a0", "#6a3a2a",
+  "#04210f", "#0b4a26", "#1d6a3a", "#2f7a3a", "#2f8a3a", "#3a9a44", "#4fb04a", "#8ad06a",
+  "#ffffff", "#6a5c50", "#3c3430",
+];
+const k = PixelKit({ w: W, h: H, palette: PAL, spread: 12 });
+const { rc, hash } = k;
+
+const still = draw => { const c = document.createElement("canvas"); c.width = W; c.height = H; k.on(c.getContext("2d"), draw); return c; };
+const mixN = (a, b, v) => Math.round(a + (b - a) * v);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mixHex = (a, b, v) => { const A = hex(a), B = hex(b); return `rgb(${A.map((x, i) => mixN(x, B[i], v)).join(",")})`; };
+// paint a still into a layer, light it, rim it, put it down
+function lay(src, S, rim) {
+  const L = k.layer(() => k.g.drawImage(src, 0, 0));
+  k.lit(L, S);
+  if (rim) for (const r of rim) k.rim(L, ...r);
+  k.g.drawImage(L, 0, 0); k.release(L);
+}
+// a ball, a football: one arc over the top of the screen, from a to b, peaking near the top edge
+function arc(p, ax, ay, bx, peak) { return [Math.round(ax + (bx - ax) * p), Math.round(ay - Math.sin(p * Math.PI) * (ay - peak))]; }
+
+/* ───────── FLOODED LA: rain over downtown at night, the flood in the street ───────── */
+function floodedLA() {
+  const B = [[0, 10, 46], [9, 14, 62], [22, 9, 38], [30, 11, 54], [86, 12, 50], [97, 9, 66], [105, 13, 44], [117, 11, 58]];
+  const WIN = [];
+  for (const [x, w, h] of B) for (let y = 78 - h + 3; y < 74; y += 4) for (let xx = x + 2; xx < x + w - 2; xx += 3) WIN.push([xx, y, hash(xx, y)]);
+  const sky = still(() => { k.g.fillStyle = k.lin(0, 0, 0, 78, "#070616", "#1d1f4a", "#2a2d55"); k.g.fillRect(0, 0, W, 78); });
+  const city = still(() => {
+    for (const [x, w, h] of B) { rc(x, 78 - h, w, h, "#3a3f70"); rc(x, 78 - h, w, 1, "#5a4a8a"); }
+    rc(46, 50, 2, 28, "#6a5c50"); rc(44, 48, 7, 2, "#6a5c50");   // the streetlamp
+  });
+  const water = still(() => { k.g.fillStyle = k.lin(0, 78, 0, 96, "#2f5fae", "#1a3a7a"); k.g.fillRect(0, 78, W, 18); });
+  return (t, v) => {
+    const ph = t % 6.5, flash = ph < 0.08 ? 1 : ph > 0.16 && ph < 0.22 ? 0.6 : 0;
+    k.begin(); k.g.drawImage(sky, 0, 0);
+    if (flash) { k.g.globalAlpha = flash * 0.5; rc(0, 0, W, 78, "#9a8ad0"); k.g.globalAlpha = 1; }
+    const S = { amb: `rgb(${mixN(70, 190, flash)},${mixN(74, 190, flash)},${mixN(130, 230, flash)})`, lights: [[47, 52, 28 + 30 * v, "255,190,90", 0.15 + 0.85 * v]] };
+    lay(city, S, [[-1.2, 0, 47, 52, 40, "255,200,120", 0.7 * v]]);
+    lay(water, S);
+    const on = 0.18 + 0.72 * v;
+    for (const [x, y, h] of WIN) if (h < on) rc(x, y, 1, 2, h < on * 0.5 ? "#ffc83d" : "#ffe08a");
+    k.glow(47, 50, 8 + 8 * v, "255,200,110", 0.25 + 0.6 * v);
+    rc(45, 49, 4, 2, v > 0.3 ? "#fff4cc" : "#7a4206");
+    const art = k.crush();
+    k.on(k.actx, () => {
+      // the windows, broken up in the water
+      for (const [x, y, h] of WIN) if (h < on && (x * 7 + ((t * 8) | 0)) % 5 < 2) { const ry = 79 + ((78 - y) * 0.22) | 0; if (ry < 95) rc(x + Math.round(Math.sin(t * 3 + y) * 1.5), ry, 1, 1, "#c4800f"); }
+      for (let i = 0; i < 14; i++) { const y = 80 + ((i * 5) % 15), x = (((i * 37 + t * (6 + (i % 3) * 3)) % (W + 8)) - 4) | 0; rc(x, y, 3, 1, "#6fa8ff"); }
+      // rain, slanting the way it does on the game's icon
+      for (let i = 0; i < 64; i++) {
+        const sp = 90 + (i % 5) * 14, y = ((hash(i, 2) * H + t * sp) % (H + 8)) - 4, x = Math.round(hash(i, 1) * (W + 30) - y * 0.3), yy = y | 0;
+        rc(x, yy, 1, 2, i % 3 ? "#8ea6e0" : "#bfe8ff"); rc(x - 1, yy + 2, 1, 1, "#8ea6e0");
+      }
+      if (flash > 0.5) { let x = 112; for (let y = 0; y < 34; y += 3) { const nx = x + Math.round((hash(y, (t / 6.5) | 0) - 0.5) * 5); rc(Math.min(x, nx), y, Math.abs(nx - x) + 1, 1, "#ffffff"); rc(nx, y, 1, 3, "#ffffff"); x = nx; } }
+    });
+    return art;
+  };
+}
+
+/* ───────── GOLFFELLAS: an Arizona fairway at sundown ───────── */
+function golffellas() {
+  const mesas = still(() => {
+    k.poly([[0, 63], [0, 50], [6, 50], [9, 46], [24, 46], [28, 52], [34, 52], [38, 63]], "#8a3a4a");
+    k.poly([[84, 63], [89, 54], [95, 54], [98, 48], [118, 48], [121, 53], [128, 53], [128, 63]], "#6a2a4a");
+  });
+  const ground = still(() => {
+    k.g.fillStyle = k.lin(0, 62, 0, 74, "#c47a3a", "#a8602e"); k.g.fillRect(0, 62, W, 12);
+    for (let y = 74; y < 96; y++) rc(0, y, W, 1, ((y - 74) >> 2) & 1 ? "#2f8a3a" : "#3a9a44");
+    rc(0, 74, W, 1, "#4fb04a");
+    for (const [x, y] of [[4, 68], [40, 66], [82, 70], [123, 67]]) k.ell(x, y, 2, 1, "#6a3a2a");
+  });
+  const cactus = (x, y, h, c) => {
+    rc(x - 2, y - h, 4, h, c); rc(x - 1, y - h - 1, 2, 1, c);
+    rc(x - 6, y - h + 9, 4, 2, c); rc(x - 6, y - h + 3, 3, 7, c);
+    rc(x + 2, y - h + 13, 4, 2, c); rc(x + 3, y - h + 7, 3, 7, c);
+  };
+  const cacti = still(() => { cactus(14, 74, 26, "#2f7a3a"); cactus(118, 74, 20, "#2f7a3a"); cactus(30, 66, 10, "#1d6a3a"); });
+  return (t, v) => {
+    const sx = 106, sy = 59;
+    k.begin();
+    k.g.fillStyle = k.lin(0, 0, 0, 63, mixHex("#120b22", "#2b1653", v), mixHex("#701560", "#ff4f9a", v), mixHex("#c4502a", "#ffc83d", v));
+    k.g.fillRect(0, 0, W, 63);
+    k.glow(sx, sy, 14 + 16 * v, "255,200,80", 0.3 + 0.5 * v);
+    k.ell(sx, sy, 8, 8, v > 0.5 ? "#ffe08a" : "#ff7a3d");
+    const S = { amb: `rgb(${mixN(112, 175, v)},${mixN(80, 125, v)},${mixN(130, 125, v)})`, lights: [[sx, sy - 4, 70 + 50 * v, "255,170,90", 0.35 + 0.65 * v]] };
+    lay(mesas, S, [[-1.2, 0, sx, sy, 100, "255,210,120", 0.4 + 0.5 * v]]);
+    lay(ground, S);
+    lay(cacti, S, [[-1.2, 0, sx, sy, 120, "255,220,140", 0.5 + 0.5 * v]]);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      for (let i = 0; i < 20; i++) if (hash(i, 7) > v + 0.15 && ((t * 2 + i) | 0) % 5) rc((hash(i, 9) * W) | 0, (hash(i, 8) * 28) | 0, 1, 1, "#ffe08a");
+      const fx = 96, fy = 61;
+      rc(fx, fy, 1, 14, "#fff4cc"); rc(fx - 1, fy + 14, 3, 1, "#04210f");
+      const wv = ((t * 5) | 0) % 2; rc(fx + 1, fy, 5, 3, "#ff4f9a"); rc(fx + 6, fy + wv, 1, 2, "#ff4f9a");
+      // a drive every 3.2 s, up over the screen and down by the pin
+      const p = (t % 3.2) / 2.1;
+      if (p < 1) { const [x, y] = arc(p, 6, 82, 92, 3); rc(x, Math.round(82 + (75 - 82) * p), 2, 1, "#1d6a3a"); rc(x, y, 2, 2, "#ffffff"); }
+      else if (p < 1.4) { const x = Math.round(92 + (p - 1) * 6); rc(x, 75, 2, 2, "#ffffff"); }
+    });
+    return art;
+  };
+}
+
+/* ───────── OPEN HOUSE '96: a sunny street in the valley, sign out on the lawn ───────── */
+function openHouse() {
+  const sky = still(() => { k.g.fillStyle = k.lin(0, 0, 0, 58, "#4fa8f0", "#6ec6ff", "#bfe8ff"); k.g.fillRect(0, 0, W, 60); });
+  const hills = still(() => k.poly([[0, 60], [0, 46], [12, 40], [22, 44], [36, 36], [52, 42], [64, 38], [80, 44], [94, 37], [108, 42], [120, 39], [128, 42], [128, 60]], "#7a7ab8"));
+  const homes = still(() => {
+    // the far side of the street: hedges and treetops, then the road
+    rc(0, 58, W, 18, "#2f8a3a"); for (let x = 0; x < W; x += 7) k.ell(x + 3, 58, 5, 4, x % 14 ? "#3a9a44" : "#2f7a3a");
+    rc(0, 74, W, 6, "#9a8ad0"); rc(0, 74, W, 1, "#b9addf"); for (let x = 2; x < W; x += 12) rc(x, 77, 6, 1, "#fff4cc");
+    rc(0, 58, 30, 22, "#f4d6a0"); k.poly([[-3, 59], [15, 48], [33, 59]], "#c4502a");
+    rc(4, 64, 8, 6, "#2f5fae"); rc(4, 64, 8, 1, "#e4f4ff"); rc(19, 67, 6, 13, "#8a5a2a"); rc(23, 73, 1, 1, "#ffc83d");
+    rc(98, 60, 30, 20, "#f6b6c6"); k.poly([[95, 61], [113, 50], [131, 61]], "#c4502a");
+    rc(103, 66, 8, 6, "#2f5fae"); rc(103, 66, 8, 1, "#e4f4ff"); rc(117, 67, 6, 13, "#5a4a8a");
+    for (let y = 80; y < 96; y++) rc(0, y, W, 1, ((y - 80) >> 2) & 1 ? "#4fb04a" : "#3a9a44");
+    rc(0, 80, W, 1, "#8ad06a");
+    for (const x of [32, 90]) { k.ell(x, 79, 5, 3, "#2f7a3a"); }
+  });
+  const palm = (x, base, h, sway) => {
+    for (let i = 0; i < h; i++) { const f = i / h, dx = Math.round(sway * f * f * 3); rc(x + dx, base - i, 2, 1, i % 3 ? "#8a5a2a" : "#6a3a2a"); }
+    const tx = x + Math.round(sway * 3), ty = base - h;
+    for (const [a, l] of [[-2.7, 10], [-2.2, 11], [-1.6, 8], [-0.9, 11], [-0.4, 10]]) {
+      const b = a + sway * 0.12; k.strokeP("#2f8a3a", 2, c => { c.moveTo(tx + 1, ty); c.quadraticCurveTo(tx + 1 + Math.cos(b) * l * 0.6, ty + Math.sin(b) * l * 0.6 - 2, tx + 1 + Math.cos(b) * l, ty + Math.sin(b) * l + 4); });
+    }
+  };
+  return (t, v) => {
+    k.begin(); k.g.drawImage(sky, 0, 0);
+    for (let i = 0; i < 3; i++) { const x = ((i * 53 + t * (3 + i)) % (W + 40)) - 20, y = 8 + i * 9; k.ell(x, y, 9, 3, "#ffffff"); k.ell(x + 5, y - 2, 5, 3, "#ffffff"); k.ell(x, y + 2, 9, 1.5, "#bfe8ff"); }
+    const S = { amb: `rgb(${mixN(200, 255, v)},${mixN(196, 248, v)},${mixN(222, 235, v)})`, lights: [[14, 4, 120, "255,230,170", 0.3 * v]] };
+    lay(hills, S);
+    lay(homes, S, [[1.2, 0, 14, 4, 140, "255,245,210", 0.5 * v]]);
+    const sw = Math.sin(t * 1.3);
+    const P = k.layer(() => { palm(8, 82, 34, sw); palm(122, 82, 28, Math.sin(t * 1.3 + 1)); });
+    k.lit(P, S); k.g.drawImage(P, 0, 0); k.release(P);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      // the sign, and two balloons on it
+      rc(111, 90, 1, 6, "#6a5c50");
+      rc(97, 80, 29, 11, "#c4502a"); rc(98, 81, 27, 9, "#fff4cc");
+      k.ptext("OPEN", 100, 82, "#c4502a");
+      for (const [bx, c, ph] of [[97, "#ff4f9a", 0], [125, "#ffc83d", 1.7]]) {
+        const by = 70 + Math.round(Math.sin(t * 2 + ph) * 1.5);
+        rc(bx, by + 4, 1, 81 - by - 4, "#fff4cc"); rc(bx - 2, by, 5, 4, c); rc(bx - 1, by - 1, 3, 1, c); rc(bx - 1, by + 4, 3, 1, c); rc(bx - 1, by, 1, 1, "#ffffff");
+      }
+      // a sprinkler on the front lawn
+      const ang = Math.sin(t * 1.4) * 0.9;
+      for (let i = 0; i < 10; i++) { const p = (t * 1.2 + i / 10) % 1, x = Math.round(36 + Math.sin(ang) * p * 22), y = Math.round(90 - Math.sin(p * Math.PI) * 8 - p * 2); rc(x, y, 1, 1, i % 2 ? "#bfe8ff" : "#e4f4ff"); }
+      rc(35, 90, 3, 2, "#6a5c50");
+    });
+    return art;
+  };
+}
+
+/* ───────── The Fernando Mendoza Experience: a stadium at night, lights coming on ───────── */
+function mendoza() {
+  const sky = still(() => { k.g.fillStyle = k.lin(0, 0, 0, 48, "#0b0618", "#2b1653", "#4a1f7a"); k.g.fillRect(0, 0, W, 50); });
+  const FANS = ["#b9addf", "#ff9ccb", "#f4d6a0", "#8a5a2a", "#ffc83d", "#9a8ad0", "#ffffff"];
+  const stands = still(() => {
+    rc(0, 40, W, 27, "#2b1653");
+    for (let y = 42; y < 66; y += 4) rc(0, y + 2, W, 1, "#3a2a63");
+    for (let y = 42; y < 66; y += 2) for (let x = (y & 2); x < W; x += 2) if (hash(x, y) < 0.8) rc(x, y, 1, 1, FANS[(hash(y, x) * FANS.length) | 0]);
+    rc(0, 40, W, 1, "#ffc83d");
+    for (const x of [9, 117]) { rc(x, 14, 2, 26, "#6a5c50"); rc(x - 6, 7, 14, 8, "#3c3430"); }
+  });
+  const field = still(() => {
+    for (let y = 67; y < 96; y++) rc(0, y, W, 1, ((y - 67) / 5 | 0) & 1 ? "#2f8a3a" : "#3a9a44");
+    rc(0, 67, W, 1, "#fff4cc");
+    for (let i = -3; i <= 11; i++) k.strokeP("rgba(228,244,246,.85)", 1, c => { c.moveTo(64 + (i * 12 - 64) * 0.55, 68); c.lineTo(i * 12, 96); });
+  });
+  return (t, v) => {
+    k.begin(); k.g.drawImage(sky, 0, 0);
+    const S = { amb: "rgb(78,66,140)", lights: [[10, 12, 60 + 70 * v, "255,250,230", v], [118, 12, 60 + 70 * v, "255,250,230", v]] };
+    lay(stands, S, [[0, 1.2, 64, 0, 140, "255,240,200", 0.4 * v]]);
+    lay(field, S);
+    for (const bx of [4, 112]) {
+      k.glow(bx + 6, 11, 6 + 22 * v, "255,250,230", 0.6 * v);
+      for (let j = 0; j < 6; j++) for (let r = 0; r < 2; r++) rc(bx + 1 + j * 2, 8 + r * 3, 1, 2, v > 0.15 + (j + r * 6) * 0.06 ? "#fff4cc" : "#3a2a63");
+    }
+    const art = k.crush();
+    k.on(k.actx, () => {
+      for (let i = 0; i < 16; i++) if (hash(i, 7) > v * 1.4) rc((hash(i, 9) * W) | 0, (hash(i, 8) * 30) | 0, 1, 1, "#b9addf");
+      // camera flashes in the crowd
+      const n = 2 + Math.round(8 * v), f = (t * 8) | 0;
+      for (let i = 0; i < n; i++) if (hash(i, f) < 0.35) { const x = (hash(i * 3, f) * W) | 0, y = 42 + ((hash(f, i) * 22) | 0); rc(x, y, 1, 1, "#ffffff"); rc(x - 1, y, 3, 1, "#fff4cc"); rc(x, y - 1, 1, 3, "#fff4cc"); }
+      // pennants on the rim
+      for (let x = 4; x < W; x += 10) { const wv = ((t * 4 + x) | 0) % 2; rc(x, 35, 1, 5, "#6a5c50"); rc(x + 1, 35, 3, 2, x % 20 ? "#ffc83d" : "#9a8ad0"); rc(x + 4, 35 + wv, 1, 1, x % 20 ? "#ffc83d" : "#9a8ad0"); }
+      // a spiral, every 3.6 s
+      const p = (t % 3.6) / 2.4;
+      if (p < 1) { const [x, y] = arc(p, 8, 86, 120, 2); rc(x, y, 4, 2, "#c47a3a"); rc(x + 1, y - 1, 2, 1, "#c47a3a"); rc(x + 1, y + 2, 2, 1, "#8a5a2a"); rc(x + 2, y, 1, 1, "#ffffff"); }
+    });
+    return art;
+  };
+}
+
+const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza() };
+
+/* ───────── wiring: one painter, one loop, every cabinet ───────── */
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hoverable = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const cabs = [];
+
+function show(c) {
+  const art = SCENES[c.id](c.t, c.v);
+  const x = c.cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(art, 0, 0);
+}
+
+/** Put a scene in each card that has one. onPower(card) is called when a cabinet powers up. */
+export function mountCabinets(cards, onPower) {
+  for (const card of cards) {
+    const id = card.dataset.scene; if (!SCENES[id]) continue;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.className = "world"; cv.setAttribute("aria-hidden", "true");
+    card.querySelector(".scr").prepend(cv);
+    const c = { card, id, cv, t: hash(cabs.length, 3) * 5, v: 0.25, want: 0.25, seen: false, hot: false };
+    cabs.push(c);
+    const set = on => { if (on === c.hot) return; c.hot = on; c.want = on ? 1 : 0.25; card.classList.toggle("on", on); if (on && onPower) onPower(card); kick(); };
+    c.set = set;
+    if (hoverable) { card.addEventListener("pointerenter", () => set(true)); card.addEventListener("pointerleave", () => { if (document.activeElement !== card) set(false); }); }
+    card.addEventListener("focus", () => set(true)); card.addEventListener("blur", () => set(false));
+    show(c);
+  }
+  if (calm) { for (const c of cabs) { c.v = 1; c.t = 1.2; show(c); } return; }
+  // only paint cabinets that are on screen
+  const vis = new IntersectionObserver(es => { for (const e of es) { const c = cabs.find(c => c.card === e.target); if (c) c.seen = e.isIntersecting; } kick(); });
+  // on a phone there is no hover: the cabinet in the middle of the screen is the one that's on
+  const mid = !hoverable && new IntersectionObserver(es => { for (const e of es) { const c = cabs.find(c => c.card === e.target); if (c) c.set(e.isIntersecting); } }, { rootMargin: "-38% 0px -38% 0px" });
+  for (const c of cabs) { vis.observe(c.card); if (mid) mid.observe(c.card); }
+  document.addEventListener("visibilitychange", kick);
+  kick();
+}
+
+let raf = 0, last = 0, acc = 0;
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
+  if (acc >= 1 / 30) {   // 30 fps is plenty for pixel art and kind to phones
+    const step = Math.min(acc, 0.1); acc = 0;
+    for (const c of cabs) {
+      if (!c.seen) continue;
+      c.t += step;
+      c.v += Math.max(-step / 0.5, Math.min(step / 0.35, c.want - c.v));
+      show(c);
+    }
+  }
+  raf = document.hidden || !cabs.some(c => c.seen) ? 0 : requestAnimationFrame(tick);
+}
+function kick() { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+
+// for the test script: paint every cabinet at a chosen time and power, with the clock stopped
+window.__cabinets = { cabs, paint(t, v) { cancelAnimationFrame(raf); raf = -1; for (const c of cabs) { c.t = t; c.v = v; show(c); } } };
