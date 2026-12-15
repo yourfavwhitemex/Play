@@ -8,13 +8,14 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 | OPEN HOUSE '96 | https://openhouse96.victorianuestra.com |
 | FLOODED LA | https://floodedla.victorianuestra.com |
 | The Fernando Mendoza Experience | https://mendozaexperience.victorianuestra.com |
+| Cleeroy's Cock Fight Club | https://cleeroysfightclub.victorianuestra.com |
 
 To add a game: put its 180×180 app icon in `icons/` and add an entry to the `games` list in `index.html`.
 
 ## Look and feel
 
 - Logo and app icons: a pixel arcade cabinet (`logo.png`, `favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512*.png`), plus `og-image.png` for link previews.
-- Each cabinet screen is a small living pixel scene behind the game's icon (`cabinets.js`): rain over downtown for FLOODED LA, an Arizona fairway at sundown for GOLFFELLAS, a sunny valley street with the OPEN sign out for OPEN HOUSE '96, and a night stadium for Mendoza. Idle cabinets run dim; hovering or tabbing to one (or scrolling it to the middle of a phone screen) powers its lights up.
+- Each cabinet screen is a small living pixel scene behind the game's icon (`cabinets.js`): rain over downtown for FLOODED LA, an Arizona fairway at sundown for GOLFFELLAS, a sunny valley street with the OPEN sign out for OPEN HOUSE '96, a night stadium for Mendoza, and a county fair barn ring with two roosters trading jabs for Cleeroy's Cock Fight Club. Idle cabinets run dim; hovering or tabbing to one (or scrolling it to the middle of a phone screen) powers its lights up.
 - Arrow keys move between cabinets; Enter plays.
 - Picking a game: a coin burst, then a pixel iris closes on its icon before the game loads. Tapping the marquee sets off fireworks.
 

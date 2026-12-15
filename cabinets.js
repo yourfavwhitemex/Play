@@ -208,7 +208,61 @@ function mendoza() {
   };
 }
 
-const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza() };
+/* ───────── CLEEROY'S COCK FIGHT CLUB: a county fair barn ring at night, two roosters trading jabs ───────── */
+function cockFightClub() {
+  const barn = still(() => {
+    // plank wall, a beam, and the crowd in the stands
+    for (let x = 0; x < W; x += 6) rc(x, 0, 6, 66, (x / 6) & 1 ? "#3a1d02" : "#6a3a2a");
+    for (let x = 0; x < W; x += 6) rc(x, 0, 1, 66, "#3a1d02");
+    rc(0, 14, W, 3, "#7a4206"); rc(0, 14, W, 1, "#a8602e");
+    for (let x = 2; x < W; x += 5) k.ell(x + 2, 56 + (hash(x, 3) * 3 | 0), 2.5, 3, hash(x, 5) < 0.5 ? "#3c3430" : "#6a5c50");
+  });
+  const ring = still(() => {
+    // the canvas, then the ropes and two striped corner posts
+    for (let y = 66; y < 96; y++) rc(0, y, W, 1, (y >> 2) & 1 ? "#c4800f" : "#c47a3a");
+    rc(0, 66, W, 1, "#f4d6a0");
+    for (const y of [50, 56, 62]) { rc(0, y, W, 2, "#c4502a"); rc(0, y, W, 1, "#ff7a3d"); }
+    for (const x of [4, 120]) { for (let y = 44; y < 70; y += 2) rc(x, y, 4, 2, (y >> 1) & 1 ? "#fff4cc" : "#c4502a"); rc(x - 1, 43, 6, 2, "#ffe08a"); }
+  });
+  // a rooster: brown or white body, red comb, gold beak; dir 1 faces right
+  const rooster = (x, y, dir, body, wing, jab) => {
+    k.ell(x, y, 7, 7, body);                                 // body
+    k.ell(x - dir * 6, y - 4, 3, 5, wing);                   // tail
+    k.ell(x + dir * 3, y - 9, 4, 4, body);                   // head
+    rc(x + dir * 2 - 1, y - 15, 3, 3, "#c4502a");            // comb
+    rc(x + (dir > 0 ? 6 : -8), y - 10, 3, 2, "#ffc83d");     // beak
+    rc(x + dir * 4, y - 10, 1, 1, "#04030a");                // eye
+    rc(x + (dir > 0 ? 5 + jab : -7 - jab), y - 3, 3, 3, "#ffffff"); // glove
+    rc(x - 3, y + 6, 1, 5, "#ffc83d"); rc(x + 2, y + 6, 1, 5, "#ffc83d"); // legs
+  };
+  return (t, v) => {
+    k.begin();
+    const S = { amb: `rgb(${mixN(70, 140, v)},${mixN(52, 104, v)},${mixN(60, 90, v)})`, lights: [[64, 20, 40 + 60 * v, "255,200,110", 0.2 + 0.8 * v]] };
+    lay(barn, S);
+    lay(ring, S, [[0, 1.2, 64, 20, 90, "255,220,150", 0.5 * v]]);
+    k.glow(64, 20, 6 + 14 * v, "255,210,120", 0.3 + 0.6 * v);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      // the lamp, and the bulbs chasing along the beam
+      rc(61, 0, 1, 16, "#3c3430"); rc(57, 16, 9, 3, "#2f7a3a"); rc(59, 19, 5, 1, v > 0.2 ? "#fff4cc" : "#7a4206");
+      const ch = (t * (4 + 8 * v)) | 0;
+      for (let x = 3, i = 0; x < W; x += 6, i++) rc(x, 13, 2, 1, (i + ch) % 3 === 0 && v > 0.1 ? "#fff4cc" : "#7a4206");
+      // the two fighters bob and trade jabs on the beat
+      const beat = t * 2.2, a = Math.max(0, Math.sin(beat * Math.PI)) ** 4, b = Math.max(0, Math.sin((beat + 0.5) * Math.PI)) ** 4;
+      const ya = 80 + Math.round(Math.sin(t * 6) * 1), yb = 80 + Math.round(Math.sin(t * 6 + 2) * 1);
+      rooster(20 - Math.round(b * 2), ya, 1, "#8a5a2a", "#3a1d02", Math.round(a * 6));
+      rooster(108 + Math.round(a * 2), yb, -1, "#f4d6a0", "#ffffff", Math.round(b * 6));
+      // a star where a jab lands
+      for (const [hit, x] of [[a, 35], [b, 93]]) if (hit > 0.7) { const y = 75; rc(x, y - 2, 1, 5, "#ffe08a"); rc(x - 2, y, 5, 1, "#ffe08a"); rc(x, y, 1, 1, "#ffffff"); }
+      // camera flashes in the stands
+      const f = (t * 7) | 0, n = 1 + Math.round(5 * v);
+      for (let i = 0; i < n; i++) if (hash(i, f) < 0.3) { const x = (hash(i * 5, f) * W) | 0, y = 52 + ((hash(f, i) * 8) | 0); rc(x, y, 1, 1, "#ffffff"); rc(x - 1, y, 3, 1, "#fff4cc"); }
+    });
+    return art;
+  };
+}
+
+const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
