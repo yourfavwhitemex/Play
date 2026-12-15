@@ -8,7 +8,7 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 | OPEN HOUSE '96 | https://openhouse96.victorianuestra.com |
 | FLOODED LA | https://floodedla.victorianuestra.com |
 | The Fernando Mendoza Experience | https://mendozaexperience.victorianuestra.com |
-| Cleeroy's Cock Fight Club | https://cleeroyscockfightclub.victorianuestra.com |
+| Cleeroy's Cock Fight Club | https://cleeroysfightclub.victorianuestra.com |
 
 To add a game: put its 180×180 app icon in `icons/` and add an entry to the `games` list in `index.html`.
 
