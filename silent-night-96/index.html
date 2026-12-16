@@ -35,17 +35,20 @@ const SQ = 0.75, N_ANG = 72, ALT = 46, WS = 1536, BS = 192, ROAD = 30;
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let VW = 240, VH = 400, SCALE = 4;
+let HD = 2; // 32-bit pass: real pixels per game pixel (2, or 3 when the screen scale is 3); UI stays chunky
+const rp = v => Math.round(v * HD) / HD; // snap to a real (half-logical) pixel
 const lightC = document.createElement('canvas'), lctx = lightC.getContext('2d');
 
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   const dw = Math.round(innerWidth * dpr), dh = Math.round(innerHeight * dpr);
-  SCALE = Math.max(2, Math.floor(Math.min(dw, dh) / 236));
+  SCALE = Math.max(2, Math.floor(Math.min(dw, dh) / 236)); if (SCALE > 3 && SCALE % 2) SCALE--;
+  const hd = SCALE === 3 ? 3 : 2; if (hd !== HD) { HD = hd; if (BAKE) BAKE.clear(); if (GLOW) for (const k in GLOW) delete GLOW[k]; }
   VW = Math.ceil(dw / SCALE); VH = Math.ceil(dh / SCALE);
-  cv.width = VW; cv.height = VH;
+  cv.width = VW * HD; cv.height = VH * HD;
   cv.style.width = (VW * SCALE / dpr) + 'px'; cv.style.height = (VH * SCALE / dpr) + 'px';
-  lightC.width = VW; lightC.height = VH;
-  ctx.imageSmoothingEnabled = false; lctx.imageSmoothingEnabled = false;
+  lightC.width = VW * HD; lightC.height = VH * HD;
+  ctx.imageSmoothingEnabled = false; lctx.imageSmoothingEnabled = false; lctx.setTransform(HD, 0, 0, HD, 0, 0);
   layoutButtons();
 }
 
@@ -80,7 +83,28 @@ function text(s, x, y, col = '#fff', k = 1, shadow = '#0b0a14', g = ctx) {
 const textC = (s, cx, y, col, k = 1, sh) => text(s, cx - textW(String(s), k) / 2, y, col, k, sh);
 
 /* ---------------- sprite stacks ---------------- */
-let MODELS = null; const IMG = {}; const BAKE = new Map();
+let MODELS = null; const IMG = {}; var BAKE = new Map();
+const TEAMS = {}, DEERS = {}; // keyed by HD
+const TEAM = { get im() { return (TEAMS[HD] || TEAMS[2] || {}).im; }, get m() { return (TEAMS[HD] || TEAMS[2]).m; } };
+const DEER = { get im() { return (DEERS[HD] || DEERS[2] || {}).im; }, get m() { return (DEERS[HD] || DEERS[2]).m; } };
+async function loadTeam() {
+  // hand-drawn 8-direction Santa team (4-frame gallop) + rear-view reindeer for the cockpit
+  const img = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  await Promise.all([['', 2], ['3', 3]].map(async ([suf, k]) => {
+    try {
+      const [tm, dm, ti, di] = await Promise.all([fetch('sprites/santa_team' + suf + '.json').then(r => r.json()), fetch('sprites/deer_rear' + suf + '.json').then(r => r.json()), img('sprites/santa_team' + suf + '.png'), img('sprites/deer_rear' + suf + '.png')]);
+      TEAMS[k] = { m: tm, im: ti }; DEERS[k] = { m: dm, im: di };
+    } catch (e) {}
+  }));
+}
+// a = stack angle (front +y); screen heading clockwise from north = a - PI
+function drawTeam(g, a, x, y, sc = 1, fr = 0, tilt = 0) {
+  const th = (((a - Math.PI) % TAU) + TAU) % TAU, i = Math.round(th / (TAU / 8)) % 8;
+  let res = th - i * TAU / 8; if (res > Math.PI) res -= TAU;
+  const d = TEAM.m.dirs[i], M = TEAM.m.meta[d], f = M.frames[fr % 4];
+  g.save(); g.imageSmoothingEnabled = false; g.translate(rp(x), rp(y)); const rot = res + tilt; if (Math.abs(rot) > 0.01) g.rotate(rot); const kk = TEAM.m.k || 2; g.scale(sc / kk, sc / kk);
+  g.drawImage(TEAM.im, f[0], f[1], M.w, M.h, -Math.round(M.ax), -Math.round(M.ay), M.w, M.h); g.restore();
+}
 async function loadModels() {
   MODELS = await (await fetch('sprites/models.json')).json();
   const jobs = [];
@@ -94,9 +118,10 @@ async function loadModels() {
   }
   await Promise.all(jobs);
 }
-function stackTo(g, im, m, a, cx, cy, xoffs, sq = SQ) {
-  for (let z = 0; z < m.h; z++) {
-    g.setTransform(1, 0, 0, 1, cx + (xoffs ? xoffs(z) : 0), cy - z);
+function stackTo(g, im, m, a, cx, cy, xoffs, sq = SQ, k = 1) {
+  // k > 1: every voxel slice is drawn k times, 1 real pixel apart (smooth HD stacking)
+  for (let z = 0; z < m.h; z++) for (let s = 0; s < k; s++) {
+    g.setTransform(k, 0, 0, k, k * (cx + (xoffs ? xoffs(z) : 0)), k * cy - (z * k + s));
     g.scale(1, sq); g.rotate(a);
     g.drawImage(im, z * m.w, 0, m.w, m.l, -m.w / 2, -m.l / 2, m.w, m.l);
   }
@@ -107,21 +132,29 @@ function bake(name, idx, sq = SQ) {
   const m = MODELS[name], a = idx / N_ANG * TAU;
   const D = Math.ceil(Math.hypot(m.w, m.l)) + 4, H = Math.ceil(D * sq) + m.h + 4;
   const cx = D / 2, cy = H - 2 - D * sq / 2;
-  const raw = document.createElement('canvas'); raw.width = D; raw.height = H;
+  const DW = D * HD, DH = H * HD;
+  const raw = document.createElement('canvas'); raw.width = DW; raw.height = DH;
   const rg = raw.getContext('2d'); rg.imageSmoothingEnabled = false;
-  stackTo(rg, IMG[name], m, a, cx, cy, null, sq);
-  // outline the finished stack once (never per slice)
-  const sil = document.createElement('canvas'); sil.width = D; sil.height = H;
-  const sg = sil.getContext('2d'); sg.drawImage(raw, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#0b0a14'; sg.fillRect(0, 0, D, H);
-  const out = document.createElement('canvas'); out.width = D + 2; out.height = H + 2;
+  stackTo(rg, IMG[name], m, a, cx, cy, null, sq, HD);
+  // 32-bit shading: soft top light + darker base (ambient occlusion), clipped to the model
+  const top = cy * HD - m.h * HD - D * sq * HD / 2, bot = cy * HD + D * sq * HD / 2;
+  rg.globalCompositeOperation = 'source-atop';
+  const gr = rg.createLinearGradient(0, top, 0, bot);
+  gr.addColorStop(0, 'rgba(255,240,220,0.10)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(8,6,24,0.32)');
+  rg.fillStyle = gr; rg.fillRect(0, 0, DW, DH); rg.globalCompositeOperation = 'source-over';
+  // outline the finished stack once (never per slice): 1 real pixel
+  const sil = document.createElement('canvas'); sil.width = DW; sil.height = DH;
+  const sg = sil.getContext('2d'); sg.drawImage(raw, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#0b0a14'; sg.fillRect(0, 0, DW, DH);
+  const out = document.createElement('canvas'); out.width = DW + 2; out.height = DH + 2;
   const og = out.getContext('2d');
   og.drawImage(sil, 0, 1); og.drawImage(sil, 2, 1); og.drawImage(sil, 1, 0); og.drawImage(sil, 1, 2); og.drawImage(raw, 1, 1);
-  b = { c: out, ax: cx + 1, ay: cy + 1 };
+  // logical size + anchor; c is HD
+  b = { c: out, w: out.width / HD, h: out.height / HD, ax: cx + 1 / HD, ay: cy + 1 / HD };
   if (IMG[name + '_e']) {
-    const e = document.createElement('canvas'); e.width = D; e.height = H;
+    const e = document.createElement('canvas'); e.width = DW; e.height = DH;
     const eg = e.getContext('2d'); eg.imageSmoothingEnabled = false;
-    stackTo(eg, IMG[name + '_e'], m, a, cx, cy, null, sq);
-    b.e = e; b.ex = cx; b.ey = cy;
+    stackTo(eg, IMG[name + '_e'], m, a, cx, cy, null, sq, HD);
+    b.e = e; b.ex = cx; b.ey = cy; b.ew = D; b.eh = H;
   }
   BAKE.set(key, b); return b;
 }
@@ -407,7 +440,9 @@ function applyWeather() {
 }
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 /* ---------- city kits: what makes each stop look like its place ---------- */
-const H = Math.PI / 2;
+const H = Math.PI / 2, SW = 6;
+const CARS = ['car_red', 'car_blue', 'car_white', 'car_black', 'car_silver', 'car_green', 'truck_tan', 'truck_red', 'van_white'];
+const carKind = () => { const L = R.kit === 'tokyo' ? ['taxi', 'taxi', 'van_white', 'car_white', 'car_black', 'car_silver'] : R.kit === 'chicago' || R.kit === 'city' ? CARS.concat(['taxi', 'taxi']) : R.kit === 'desert' || R.kit === 'farm' ? CARS.concat(['truck_tan', 'truck_red', 'truck_tan']) : CARS; return L[Math.random() * L.length | 0]; };
 const KITS = {
   lapland: { water: [[5, 5], [6, 5], [5, 6], [6, 6]], wstyle: 'ice', shore: ['#e4ecf8', 6], aurora: true, parkExtra: ['kota', 'kota', 'deer', 'deer', 'deer'] },
   tokyo: { water: [0, 1, 2, 3, 4, 5, 6, 7].map(x => [x, 6]), wstyle: 'canal', shore: ['#8a8ea0', 4], bridgesV: [1, 3, 5, 7], zebra: true, cars: 8 },
@@ -469,6 +504,16 @@ function buildWorld(reg) {
     for (let t = 0; t < WS; t += 16) { gctx.fillRect(c - 1, t, 2, 7); gctx.fillRect(t, c - 1, 7, 2); }
   }
   for (let k = 0; k <= WS / BS; k++) for (let j = 0; j <= WS / BS; j++) { gctx.fillStyle = R.road; gctx.fillRect(k * BS - ROAD / 2 + 2, j * BS - ROAD / 2 + 2, ROAD - 4, ROAD - 4); }
+  // sidewalks with curbs and slab seams around every block
+  const snowyLand = R.ground[0][2] > 220 && R.ground[0][0] > 180, deserty = R.ground[0][0] > 180 && R.ground[0][2] < 170;
+  const SWC = snowyLand ? ['#c8d0e2', '#aab4cc'] : deserty ? ['#cabea4', '#b0a488'] : ['#a4a6b2', '#8a8c9a'];
+  if (R.kit !== 'lapland') for (let bx = 0; bx < WS / BS; bx++) for (let by = 0; by < WS / BS; by++) {
+    const x0 = bx * BS + ROAD / 2, y0 = by * BS + ROAD / 2, w = BS - ROAD;
+    gctx.fillStyle = SWC[0]; gctx.fillRect(x0, y0, w, SW); gctx.fillRect(x0, y0 + w - SW, w, SW); gctx.fillRect(x0, y0, SW, w); gctx.fillRect(x0 + w - SW, y0, SW, w);
+    gctx.fillStyle = SWC[1];
+    for (let q = 8; q < w; q += 8) { gctx.fillRect(x0 + q, y0, 1, SW); gctx.fillRect(x0 + q, y0 + w - SW, 1, SW); gctx.fillRect(x0, y0 + q, SW, 1); gctx.fillRect(x0 + w - SW, y0 + q, SW, 1); }
+    gctx.fillStyle = '#5a5c68'; gctx.fillRect(x0, y0, w, 1); gctx.fillRect(x0, y0 + w - 1, w, 1); gctx.fillRect(x0, y0, 1, w); gctx.fillRect(x0 + w - 1, y0, 1, w);
+  }
   // zebra crossings at every junction (Tokyo)
   if (K.zebra) for (let k = 1; k < nb; k++) for (let j = 1; j < nb; j++) {
     const X = k * BS, Y = j * BS; gctx.fillStyle = '#e8e8f0';
@@ -561,7 +606,16 @@ function buildWorld(reg) {
       add({ kind: 'barn', x: cx + 40, y: cy - 40, h: H, r: 22 }); add({ kind: 'silo', x: cx + 70, y: cy - 66, h: 0, r: 9 });
       const o = { kind: R.houses[0], x: cx - 46, y: cy + 46, h: H, r: 18, house: true }; add(o); houses.push(o);
     } else { // houses
-      const spots = [[-46, -46], [46, -46], [-46, 46], [46, 46]];
+      const spots = [[-58, -46], [0, -46], [58, -46], [-58, 46], [0, 46], [58, 46]];
+      const LAWN = snowyLand ? ['#dfe7f4', '#c9d5ea', '#b8c8a8'] : deserty ? ['#c8b088', '#b49a74', '#a08a6a'] : R.kit === 'tokyo' ? ['#8a8e9c', '#7a7e8c', '#6a8a5a'] : R.ground[0][1] > 140 && R.ground[0][0] < 120 ? ['#4e8a44', '#447a3c', '#5e9a4e'] : ['#5a8a46', '#4e7a3e', '#6a9a52'];
+      const inner = BS / 2 - ROAD / 2 - SW;
+      for (const [sx, sy] of spots) { // lawns, front and back
+        const lx = cx + sx - 28, ly = sy < 0 ? cy - inner : cy + 1, lw = 56, lh = inner - 1;
+        gctx.fillStyle = LAWN[0]; gctx.fillRect(lx + 1, ly, lw - 2, lh);
+        for (let i = 0; i < 70; i++) { gctx.fillStyle = rnd() < 0.6 ? LAWN[1] : LAWN[2]; gctx.fillRect(lx + 1 + (rnd() * (lw - 3) | 0), ly + (rnd() * lh | 0), 1 + (rnd() * 2 | 0), 1); }
+      }
+      const bushK = snowyLand ? 'bush_snow' : deserty ? 'shrub' : rnd() < 0.3 ? 'bush_flower' : 'bush', hedgeK = snowyLand ? 'hedge_snow' : 'hedge';
+      if (!deserty && R.kit !== 'tokyo' && rnd() < 0.7) for (const hx of [-29, 29]) for (const hs of [-1, 1]) if (rnd() < 0.6) add({ kind: hedgeK, x: cx + hx, y: cy + hs * 30, h: H, r: 3, prop: true });
       if (R.pools && rnd() < 0.7) { gctx.fillStyle = '#e8e0c8'; gctx.fillRect(cx - 18, cy - 10, 36, 20); gctx.fillStyle = R.pond[0]; gctx.fillRect(cx - 16, cy - 8, 32, 16); gctx.fillStyle = R.pond[1]; gctx.fillRect(cx - 12, cy - 5, 8, 1); gctx.fillRect(cx + 2, cy + 2, 10, 1); }
       for (const [sx, sy] of spots) {
         if (rnd() < 0.12) continue;
@@ -569,11 +623,16 @@ function buildWorld(reg) {
         const h = sy > 0 ? Math.PI / 2 : -Math.PI / 2;
         const o = { kind: model, x: cx + sx + rr(-6, 6), y: cy + sy + rr(-4, 4), h, r: 18, house: true };
         add(o); houses.push(o);
-        gctx.fillStyle = R.drive; gctx.fillRect(o.x - 4, sy > 0 ? o.y + 14 : cy - BS / 2 + ROAD / 2, 8, sy > 0 ? (cy + BS / 2 - ROAD / 2) - (o.y + 14) : (o.y - 14) - (cy - BS / 2 + ROAD / 2));
+        const fr = sy > 0 ? 1 : -1, dx2 = o.x + 9;   // driveway beside the house, out to the street
+        gctx.fillStyle = R.drive; gctx.fillRect(dx2 - 4, sy > 0 ? o.y + 6 : cy - BS / 2 + ROAD / 2, 8, sy > 0 ? (cy + BS / 2 - ROAD / 2) - (o.y + 6) : (o.y - 6) - (cy - BS / 2 + ROAD / 2));
+        { const a1 = o.y + fr * 12, a2 = cy + fr * inner; gctx.fillStyle = SWC[0]; gctx.fillRect(Math.round(o.x - 2), Math.round(Math.min(a1, a2)), 3, Math.round(Math.abs(a2 - a1))); }   // front walk to the sidewalk
+        for (const bxo of [-11, 2]) if (rnd() < 0.85) add({ kind: bushK, x: o.x + bxo + rr(-1, 1), y: o.y + fr * 17, h: rnd() * TAU, r: 4, prop: true });
+        add({ kind: 'mailbox', x: dx2 + 7, y: cy + fr * (inner - 3), h: fr > 0 ? H : -H, r: 2, prop: true });
+        if (rnd() < 0.45) add({ kind: carKind(), x: dx2, y: o.y + fr * 24, h: fr > 0 ? -H : H, r: 7, prop: true });
       }
       if (R.kit === 'snowtown' && rnd() < 0.12) add({ kind: 'water_tower', x: cx, y: cy, h: 0, r: 10 });
-      for (let i = 0; i < (K.treesPerBlock || 4); i++) {
-        const p = { x: cx + rr(-80, 80), y: cy + rr(-80, 80) };
+      for (let i = 0; i < (K.treesPerBlock || 3); i++) {
+        const p = { x: cx + rr(-80, 80), y: cy + rr(-18, 18) };
         if (occupied.every(o => dist(o, p) > o.r + 10) && !(R.pools && Math.abs(p.x - cx) < 24 && Math.abs(p.y - cy) < 16)) add({ kind: R.extra && rnd() < 0.15 ? R.extra : tree(), x: p.x, y: p.y, h: rnd() * TAU, r: 7 });
       }
       if (rnd() < 0.2) { const p = { x: cx + rr(-30, 30), y: cy + rr(-10, 10) }; if (occupied.every(o => dist(o, p) > o.r + 12)) add({ kind: 'wreck', x: p.x, y: p.y, h: rnd() * TAU, r: 12, fire: rnd() < .5 }); }
@@ -594,12 +653,32 @@ function buildWorld(reg) {
     for (const k of K.palmRoadsH) for (let x = 20; x < WS; x += 36) if (Math.abs(x - Math.round(x / BS) * BS) > ROAD) for (const sd of [-1, 1]) put('palm', x, k * BS + sd * (ROAD / 2 + 6), rnd() * TAU, 5);
     for (let i = 0; i < 4; i++) { const k = 1 + (rnd() * 6 | 0), y = rr(40, WS - 40); if (Math.abs(y - Math.round(y / BS) * BS) > 40) put('taco_truck', k * BS + ROAD / 2 - 6, y, H, 8); }
   }
-  // traffic: little cars with head and tail lights on the roads (a busy freeway in LA)
+  // street furniture: lamps at corners and mid-block, cars parked along the curbs, hydrants, bins
+  const lotFree = (x, y) => !waterAt(x, y) && !bridges.some(b => x >= b[0] - 8 && x <= b[0] + b[2] + 8 && y >= b[1] - 8 && y <= b[1] + b[3] + 8);
+  for (let bx = 0; bx < nb; bx++) for (let by = 0; by < nb; by++) {
+    if (isW(bx, by)) continue;
+    const x0 = bx * BS + ROAD / 2 + 3, y0 = by * BS + ROAD / 2 + 3, x1 = (bx + 1) * BS - ROAD / 2 - 3, y1 = (by + 1) * BS - ROAD / 2 - 3, cx = bx * BS + BS / 2;
+    for (const [x, y, h] of [[x0, y0, -H], [x1, y1, H], [cx - 29, y0, -H], [cx + 29, y1, H], [x0, (y0 + y1) / 2, Math.PI], [x1, (y0 + y1) / 2, 0]]) if (lotFree(x, y)) put('lamp', x, y, h, 3, { prop: true, lamp: true });
+    if (rnd() < 0.35 && lotFree(x1, y0)) put('hydrant', x1, y0, 0, 2, { prop: true });
+    if (rnd() < 0.25) put(R.kit === 'tokyo' ? 'vending' : 'bin', cx + rr(-60, 60), rnd() < .5 ? y0 : y1, rnd() < .5 ? H : -H, 3, { prop: true });
+  }
+  const isFwy = y => K.freeway && Math.abs(y - K.freeway * BS) < 34;
+  for (let k = 1; k < nb; k++) for (let seg = 0; seg < nb; seg++) for (const side of [-1, 1]) {
+    const n = rnd() * 2.6 | 0;
+    for (let i = 0; i < n; i++) {
+      const along = seg * BS + rr(30, BS - 30), off = side * 11;
+      // vertical road k: x = k*BS + off; right-hand traffic faces +y on the west side
+      if (lotFree(k * BS + off, along) && !isFwy(along)) put(carKind(), k * BS + off, along, side < 0 ? H : -H, 6, { prop: true, parked: true });
+      const along2 = seg * BS + rr(30, BS - 30);
+      if (lotFree(along2, k * BS + off) && !isFwy(k * BS)) put(carKind(), along2, k * BS + off, side > 0 ? 0 : Math.PI, 6, { prop: true, parked: true });
+    }
+  }
+  // traffic: real cars driving on the right (a busy freeway in LA)
   const lanes = [];
-  if (K.freeway) for (const [off, dir] of [[-20, 1], [-8, 1], [8, -1], [20, -1]]) for (let i = 0; i < 9; i++) cars.push({ ax: 'x', c: K.freeway * BS + off, p: rnd() * WS, dir, sp: rr(60, 90) });
-  for (let i = 0; i < (K.cars || 4); i++) {
+  if (K.freeway) for (const [off, dir] of [[-20, -1], [-8, -1], [8, 1], [20, 1]]) for (let i = 0; i < 9; i++) cars.push({ ax: 'x', c: K.freeway * BS + off, p: rnd() * WS, dir, sp: rr(60, 90), kind: carKind() });
+  for (let i = 0; i < (K.cars || 4) * 3; i++) {
     const vert = rnd() < 0.5, k = 1 + (rnd() * (nb - 1) | 0), dir = rnd() < .5 ? 1 : -1;
-    cars.push({ ax: vert ? 'y' : 'x', c: k * BS + dir * 6 * (vert ? -1 : 1), p: rnd() * WS, dir, sp: rr(30, 50) });
+    cars.push({ ax: vert ? 'y' : 'x', c: k * BS + dir * 4 * (vert ? -1 : 1), p: rnd() * WS, dir, sp: rr(28, 48), kind: carKind() });
   }
   for (const h of houses) {
     const m = MODELS[h.kind], a = h.h - Math.PI / 2, [lx, ly] = m.chim;
@@ -1305,7 +1384,8 @@ function drawEnding() {
   // sleigh flying home across the sunrise
   const b = bake('sleigh_f' + (Math.floor(S.t * 9) % 4 === 0 ? 0 : 0), N_ANG / 4 | 0);
   const fx = VW * 1.1 - ((t * 32) % (VW * 1.4)), fy = VH * 0.42 + Math.sin(t * 2) * 4;
-  ctx.globalAlpha = 0.9; ctx.drawImage(b.c, Math.round(fx), Math.round(fy), Math.round(b.c.width * 0.6), Math.round(b.c.height * 0.6)); ctx.globalAlpha = 1;
+  if (TEAM.im) drawTeam(ctx, Math.PI / 2, fx + b.w * 0.3, fy + b.h * 0.3, 0.7, Math.floor(t * 10));
+  else { ctx.globalAlpha = 0.9; ctx.drawImage(b.c, Math.round(fx), Math.round(fy), b.w * 0.6, b.h * 0.6); ctx.globalAlpha = 1; }
   textC('CHRISTMAS MORNING', VW / 2, 14, '#fff6d0', VW < 260 ? 2 : 3);
   textC('EVERY HOUSE ON THE ROUTE GOT ITS GIFTS', VW / 2, VW < 260 ? 34 : 40, '#ffd24a');
   const st = S.stats, lines = [['GIFTS DELIVERED', st.gifts], ['AIRSHIPS DOWNED', st.bosses], ['CLOSE CALLS', st.close], ['ZAPPED BY LIGHTNING', st.zaps], ['BEST COMBO', 'X' + st.combo], ['SCORE', S.score]];
@@ -1328,6 +1408,7 @@ try { S.view = localStorage.getItem('sn96_view') || 'overhead'; } catch (e) { S.
 const cockpitOn = () => S.view === 'cockpit' && (S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 3));
 function toggleView() { S.view = S.view === 'cockpit' ? 'overhead' : 'cockpit'; try { localStorage.setItem('sn96_view', S.view); } catch (e) {} sfx('drop', 0.5, 1.3); msg(S.view === 'cockpit' ? 'COCKPIT VIEW' : 'OVERHEAD VIEW', P.x, P.y, '#cfe0ff'); }
 const SQS = 0.32, cockCan = document.createElement('canvas'), cockCtx = cockCan.getContext('2d'); let cockImg = null;
+const ckLo = document.createElement('canvas'), ckLoCtx = ckLo.getContext('2d'); // low-res scanline ground
 const STARS = Array.from({ length: 90 }, (_, i) => ({ az: (i * 2.399) % TAU, el: 0.04 + ((i * 0.618) % 1) * 0.55, b: i % 5 === 0 }));
 let CK = null; // camera for this frame
 function cproj(x, y, alt) {
@@ -1337,8 +1418,8 @@ function cproj(x, y, alt) {
 }
 function renderCockpit() {
   const t = S.t, g = cockCtx;
-  if (cockCan.width !== VW || cockCan.height !== VH) { cockCan.width = VW; cockCan.height = VH; cockImg = null; }
-  g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  if (cockCan.width !== VW * HD || cockCan.height !== VH * HD) { cockCan.width = VW * HD; cockCan.height = VH * HD; cockImg = null; }
+  g.imageSmoothingEnabled = false; g.setTransform(HD, 0, 0, HD, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   const E = ALT + Math.sin(t * 3) * 1.2 - (P.altD || 0), F = Math.round(VW * 0.85), hy = Math.round(VH * 0.38);
   CK = { x: P.x, y: P.y, fx: Math.cos(P.h), fy: Math.sin(P.h), rx: -Math.sin(P.h), ry: Math.cos(P.h), E, F, hy, cx: VW / 2 };
   const dk = R.dark, hor = [dk[0] + 40, dk[1] + 36, dk[2] + 50];
@@ -1359,7 +1440,8 @@ function renderCockpit() {
       d[o] = (r * lit) * (1 - fog) + hor[0] * fog; d[o + 1] = (gg * lit) * (1 - fog) + hor[1] * fog; d[o + 2] = (b * lit) * (1 - fog) + hor[2] * fog; d[o + 3] = 255;
     }
   }
-  g.putImageData(cockImg, 0, hy);
+  if (ckLo.width !== VW || ckLo.height !== rows) { ckLo.width = VW; ckLo.height = rows; }
+  ckLoCtx.putImageData(cockImg, 0, 0); g.drawImage(ckLo, 0, hy, VW, rows);
   // world objects, far to near
   const items = [], emis = [];
   const maxZ = 640;
@@ -1367,9 +1449,9 @@ function renderCockpit() {
     const pr = cproj(x, y, alt); if (!pr) return; const [sx, sy, sc, z] = pr; if (z > maxZ || sc > 7) return;
     if (sx < -80 * sc - 40 || sx > VW + 80 * sc + 40) return;
     items.push({ z, draw: () => {
-      const b = bake(name, angIdx(h - P.h - Math.PI), SQS), w = b.c.width * sc, h2 = b.c.height * sc;
+      const b = bake(name, angIdx(h - P.h - Math.PI), SQS), w = b.w * sc, h2 = b.h * sc;
       g.globalAlpha = 1 - Math.min(1, z / maxZ) * 0.7;
-      g.drawImage(b.c, Math.round(sx - b.ax * sc), Math.round(sy - b.ay * sc), Math.round(w), Math.round(h2)); g.globalAlpha = 1;
+      g.drawImage(b.c, rp(sx - b.ax * sc), rp(sy - b.ay * sc), rp(w), rp(h2)); g.globalAlpha = 1;
       if (b.e) emis.push([b, sx, sy, sc, z]);
       if (extra) extra(sx, sy, sc);
     } });
@@ -1381,13 +1463,14 @@ function renderCockpit() {
   for (const j of jets) if (j.delay <= 0) addStack('jet', j.x, j.y, j.h, ALT + 6);
   for (const gf of gifts) addStack(gf.kind, gf.x, gf.y, gf.h, gf.alt);
   if (train) addStack('el_train', train.x, train.y, train.dir > 0 ? H : -H, 14);
+  for (const c of cars) if (!c.hidden) { const x = c.ax === 'x' ? c.p : c.c, y = c.ax === 'x' ? c.c : c.p; if (Math.abs(x - P.x) < maxZ && Math.abs(y - P.y) < maxZ) addStack(c.kind || 'car_red', x, y, c.ax === 'x' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? H : -H), 0); }
   for (const pk of pickups) { const pr = cproj(pk.x, pk.y, ALT); if (pr) items.push({ z: pr[3], draw: () => { const sc = Math.min(4, pr[2]); g.fillStyle = '#f4f6ff'; g.fillRect(Math.round(pr[0] - 5 * sc), Math.round(pr[1] - 6 * sc), Math.ceil(4 * sc), Math.ceil(9 * sc)); g.fillStyle = '#c8884a'; g.fillRect(Math.round(pr[0] + sc), Math.round(pr[1] - 3 * sc), Math.ceil(5 * sc), Math.ceil(5 * sc)); } }); }
   for (const b2 of bombs) { const pr = cproj(b2.x, b2.y, b2.alt); if (pr) items.push({ z: pr[3], draw: () => { g.fillStyle = '#16141c'; const sc = Math.min(4, pr[2]); g.fillRect(Math.round(pr[0] - sc), Math.round(pr[1] - 2 * sc), Math.ceil(2 * sc), Math.ceil(4 * sc)); } }); }
   items.sort((a, b) => b.z - a.z);
   for (const it of items) it.draw();
   // car lights and target beacons
   g.globalCompositeOperation = 'lighter';
-  for (const c of cars) { if (c.hidden) continue; const x = c.ax === 'x' ? c.p : c.c, y = c.ax === 'x' ? c.c : c.p, pr = cproj(x, y, 1); if (!pr || pr[3] > maxZ) continue; g.fillStyle = (c.ax === 'x' ? c.dir : 0) * CK.fx + (c.ax === 'y' ? c.dir : 0) * CK.fy > 0 ? '#ff3030' : '#fff6d0'; g.fillRect(Math.round(pr[0]) - 1, Math.round(pr[1]) - 1, 2, 1); g.fillRect(Math.round(pr[0]) + 2, Math.round(pr[1]) - 1, 2, 1); }
+  for (const o of statics) if (o.lamp && Math.abs(o.x - P.x) < 380 && Math.abs(o.y - P.y) < 380) { const pr = cproj(o.x + Math.cos(o.h) * 5, o.y + Math.sin(o.h) * 5, 0); if (pr) addGlowTo(g, '#ffd890', pr[0], pr[1], Math.max(3, Math.min(40, 14 * pr[2])), 0.35); }
   for (const h2 of houses) if (h2.target) { const pr = cproj(h2.cx, h2.cy, 24); if (!pr || pr[3] > 900) continue; const [x, y, sc] = pr; g.fillStyle = '#3aff6a'; g.globalAlpha = 0.5; const w = Math.max(1, Math.round(2 * sc)); for (let k = 0; k < 8; k++) g.fillRect(Math.round(x - w / 2), Math.round(y - (k * 12 + (t * 30 % 12)) * sc), w, Math.max(1, Math.round(6 * sc))); g.globalAlpha = 1; addGlowTo(g, '#3aff6a', x, y, Math.max(4, Math.min(30, 10 * sc)), 0.8); }
   for (const m of missiles) { const pr = cproj(m.x, m.y, m.alt); if (pr) addGlowTo(g, '#ff7030', pr[0], pr[1], Math.max(3, Math.min(20, 6 * pr[2])), 0.9); }
   for (const f of flares) { const pr = cproj(f.x, f.y, f.alt); if (pr) addGlowTo(g, '#ffcf5a', pr[0], pr[1], Math.max(4, Math.min(26, 10 * pr[2])), 1); }
@@ -1397,7 +1480,7 @@ function renderCockpit() {
   g.globalCompositeOperation = 'lighter';
   for (const st of STARS) { const da = angDiff(st.az, P.h); if (Math.abs(da) > 1.1) continue; const x = Math.round(VW / 2 + Math.tan(da) * F), y = Math.round(hy - st.el * hy * 1.4); if (y < 0 || y >= hy - 2) continue; g.fillStyle = st.b ? '#ffffff' : '#7a86b8'; g.fillRect(x, y, 1, 1); }
   if (K.aurora) { const cols = ['#3aff9a', '#2ad8c8', '#a060ff']; for (let b2 = 0; b2 < 3; b2++) { g.fillStyle = cols[b2]; g.globalAlpha = 0.12; for (let x = 0; x < VW; x += 2) { const y = hy * (0.25 + b2 * 0.16) + Math.sin(x * 0.02 + t * 0.4 + b2 * 2 + P.h * 3) * 12; g.fillRect(x, Math.round(y), 2, 10 + Math.round(Math.sin(x * 0.04 + t) * 5)); } } g.globalAlpha = 1; }
-  for (const [b, sx, sy, sc, z] of emis) { g.globalAlpha = 1 - Math.min(1, z / maxZ) * 0.5; g.drawImage(b.e, Math.round(sx - b.ex * sc), Math.round(sy - b.ey * sc), Math.round(b.e.width * sc), Math.round(b.e.height * sc)); }
+  for (const [b, sx, sy, sc, z] of emis) { g.globalAlpha = 1 - Math.min(1, z / maxZ) * 0.5; g.drawImage(b.e, rp(sx - b.ex * sc), rp(sy - b.ey * sc), rp(b.ew * sc), rp(b.eh * sc)); }
   g.globalAlpha = 1;
   addGlowTo(g, '#ffd890', VW / 2, VH - 10, Math.round(VW * 0.45), 0.35); // Santa's lantern on the snow ahead
   for (const p of parts) {
@@ -1420,10 +1503,10 @@ function renderCockpit() {
   // put the world on screen, banked into turns
   ctx.save(); ctx.imageSmoothingEnabled = false;
   ctx.translate(VW / 2 + shX, hy + shY); ctx.rotate(-P.roll * 0.14); ctx.scale(1.14, 1.14);
-  ctx.drawImage(cockCan, -VW / 2, -hy); ctx.restore();
+  ctx.drawImage(cockCan, -VW / 2, -hy, VW, VH); ctx.restore();
   if (P.inv > 0 && !P.dead && Math.floor(t * 10) % 2) { ctx.fillStyle = 'rgba(255,80,80,0.12)'; ctx.fillRect(0, 0, VW, VH); }
 }
-function addGlowTo(g, col, x, y, r, a) { r = Math.max(2, Math.round(r)); g.globalAlpha = a; g.drawImage(glowSprite(col, r), Math.round(x - r), Math.round(y - r)); g.globalAlpha = 1; }
+function addGlowTo(g, col, x, y, r, a) { r = Math.max(2, Math.round(r)); g.globalAlpha = a; g.drawImage(glowSprite(col, r), rp(x - r), rp(y - r), r * 2, r * 2); g.globalAlpha = 1; }
 // the sleigh's front: reindeer ahead, reins, and a dashboard of live pixel instruments
 function drawDash() {
   const t = S.t, touch = 'ontouchstart' in window, dashH = Math.round(Math.min(VH * 0.22, 64)), top = VH - dashH;
@@ -1431,6 +1514,13 @@ function drawDash() {
   // reindeer team (rear view)
   const deer = (x, y, sc, rudolph, ph) => {
     const b2 = [0, 1, 0, -1][(gal + ph) % 4], X = Math.round(x), Y = Math.round(y + b2 * sc);
+    if (DEER.im) { // hand-drawn rear view, anchored at the hooves
+      const M = DEER.m, fr = (Math.floor(t * (P.boosting ? 14 : 10)) + ph) % M.n, k = sc * 0.85;
+      const w = M.w / (M.k || 2) * k, h = M.h / (M.k || 2) * k;
+      ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(DEER.im, fr * (M.w + 1), 0, M.w, M.h, rp(X - w / 2), rp(y + 6 * sc - h), w, h); ctx.restore();
+      if (rudolph) { ctx.globalCompositeOperation = 'lighter'; addGlowTo(ctx, '#ff3030', X, y + 6 * sc - h * 0.78, Math.round(7 * sc), 0.75 + Math.sin(t * 6) * 0.2); ctx.globalCompositeOperation = 'source-over'; }
+      return;
+    }
     const R2 = (dx, dy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(X + Math.round(dx * sc), Y + Math.round(dy * sc), Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); };
     R2(-6, 0, 3, 7 + b2, '#4a2e1a'); R2(3, 0, 3, 7 - b2, '#4a2e1a');           // legs
     R2(-7, -8, 14, 10, '#0b0a14'); R2(-6, -7, 12, 8, '#7a4c2c'); R2(-4, -6, 8, 3, '#8a5c38'); R2(-1, -3, 3, 3, '#f0e8d8'); // body + tail
@@ -1517,7 +1607,7 @@ function makeCard() {
   for (let i = 0; i < 50; i++) { g.fillStyle = i % 5 ? '#4a5490' : '#ffffff'; g.fillRect((i * 67 + 13) % W2, (i * 29 + 3) % 80, 1, 1); }
   g.fillStyle = '#e8eefc'; for (let x = 0; x < W2; x += 2) { const h3 = 16 + Math.round(Math.sin(x * 0.05) * 4 + Math.sin(x * 0.013) * 6); g.fillRect(x, H2 - h3, 2, h3); }
   g.fillStyle = '#ffe8a0'; g.beginPath(); g.arc(206, 30, 14, 0, TAU); g.fill(); g.fillStyle = '#141842'; g.beginPath(); g.arc(212, 26, 12, 0, TAU); g.fill();
-  const b = bake('sleigh_f1', N_ANG / 4 | 0); g.drawImage(b.c, 150, 46, b.c.width * 1.3, b.c.height * 1.3);
+  if (!TEAM.im) { const b = bake('sleigh_f1', N_ANG / 4 | 0); g.drawImage(b.c, 150, 46, b.w * 1.3, b.h * 1.3); }
   text("SILENT", 8, 8, '#ffffff', 2, '#7a1a24', g); text("NIGHT '96", 8, 21, '#ff3a4a', 2, '#2a0a10', g);
   text((S.eve ? "SANTA'S REAL NIGHT FROM " : 'MY RUN FROM ') + (HOME.name || 'MY TOWN'), 8, 37, '#9ad8ff', 1, '#0b0a14', g);
   text('SCORE', 8, 48, '#cfe0ff', 1, '#0b0a14', g); text(String(S.score), 8, 55, '#ffd24a', 3, '#0b0a14', g);
@@ -1526,6 +1616,7 @@ function makeCard() {
   text('GIFTS ' + st.gifts + '  AIRSHIPS ' + st.bosses + '  CLOSE CALLS ' + st.close, 8, 83, '#7dff9a', 1, '#0b0a14', g);
   text('A MEXGAMING GAME', 8, H2 - 17, '#2a2030', 1, null, g); text('PLAY.VICTORIANUESTRA.COM', 8, H2 - 9, '#b8242c', 1, null, g);
   const big = document.createElement('canvas'); big.width = W2 * 4; big.height = H2 * 4; const bg = big.getContext('2d'); bg.imageSmoothingEnabled = false; bg.drawImage(c, 0, 0, W2 * 4, H2 * 4);
+  if (TEAM.im) drawTeam(bg, Math.PI / 2, 186 * 4, 72 * 4, 4 * 1.1, 1);
   return big;
 }
 function shareRun() {
@@ -1556,28 +1647,33 @@ let anchorX = 0, anchorY = 0, phi = 0, cphi = 1, sphi = 0, shX = 0, shY = 0;
 function proj(x, y) { const dx = x - cam.x, dy = y - cam.y; return [anchorX + dx * cphi - dy * sphi + shX, anchorY + (dx * sphi + dy * cphi) * SQ + shY]; }
 const onScreen = (sx, sy, m = 60) => sx > -m && sx < VW + m && sy > -m && sy < VH + m * 1.5;
 
-const GLOW = {};
+var GLOW = {};
 function glowSprite(col, r) {
+  r = Math.max(1, Math.round(r));
   const k = col + r; if (GLOW[k]) return GLOW[k];
-  const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d');
-  // banded (palette-stepped) glow — LutLight2D-style hard light rings
-  const bands = [[1, 0.18], [0.66, 0.35], [0.36, 0.6], [0.16, 0.95]];
-  for (const [f, a] of bands) { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.ellipse(r, r, r * f, r * f * SQ, 0, 0, TAU); g.fill(); }
-  return GLOW[k] = c;
+  const c = document.createElement('canvas'); c.width = c.height = r * 2 * HD; const g = c.getContext('2d');
+  // smooth additive glow at HD; drawn back at logical size (callers pass r)
+  g.setTransform(HD, 0, 0, HD, 0, 0); g.translate(r, r); g.scale(1, SQ);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  gr.addColorStop(0, col); gr.addColorStop(0.18, col); gr.addColorStop(0.5, col + '66'); gr.addColorStop(1, col + '00');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  c.lr = r; return GLOW[k] = c;
 }
 function lightHole(sx, sy, r, strength = 1) {
-  const g = lctx; const bands = [[1, 0.25], [0.7, 0.5], [0.42, 0.8]];
-  for (const [f, a] of bands) { g.globalAlpha = a * strength; g.beginPath(); g.ellipse(sx, sy, r * f, r * f * SQ, 0, 0, TAU); g.fill(); }
-  g.globalAlpha = 1;
+  // smooth falloff (32-bit) with a faint inner step so it still reads as pixel lighting
+  const g = lctx; g.save(); g.translate(sx, sy); g.scale(1, SQ);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  gr.addColorStop(0, 'rgba(0,0,0,0.92)'); gr.addColorStop(0.4, 'rgba(0,0,0,0.72)'); gr.addColorStop(0.42, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = Math.min(1, strength); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); g.globalAlpha = 1;
 }
-function addGlow(col, sx, sy, r, a = 1) { ctx.globalAlpha = a; ctx.drawImage(glowSprite(col, r), Math.round(sx - r), Math.round(sy - r)); ctx.globalAlpha = 1; }
+function addGlow(col, sx, sy, r, a = 1) { ctx.globalAlpha = a; ctx.drawImage(glowSprite(col, r), rp(sx - r), rp(sy - r), r * 2, r * 2); ctx.globalAlpha = 1; }
 
 const snow = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() < 0.2 ? 2 : 1, v: rr(0.5, 1) }));
 
 function drawStack(name, wx, wy, worldH, alt = 0) {
   const [sx, sy] = proj(wx, wy); if (!onScreen(sx, sy)) return null;
   const b = bake(name, angIdx(worldH + phi - Math.PI / 2));
-  ctx.drawImage(b.c, Math.round(sx - b.ax), Math.round(sy - alt - b.ay));
+  ctx.drawImage(b.c, rp(sx - b.ax), rp(sy - alt - b.ay), b.w, b.h);
   return { b, sx, sy, alt };
 }
 
@@ -1586,17 +1682,17 @@ function render() {
   shX = S.shake ? rr(-S.shake, S.shake) : 0; shY = S.shake ? rr(-S.shake, S.shake) : 0;
   anchorX = VW / 2; anchorY = Math.round(VH * (S.mode === 'title' || S.mode === 'over' ? 0.55 : 0.68));
   phi = -Math.PI / 2 - cam.a; cphi = Math.cos(phi); sphi = Math.sin(phi);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#0d1024'; ctx.fillRect(0, 0, VW, VH);
   if (S.mode === 'splash') { drawSplash(); return; }
   const playing = S.mode === 'play' || S.mode === 'clear' || S.mode === 'pause';
   if (cockpitOn()) renderCockpit(); else {
   // ground plane
-  ctx.setTransform(1, 0, 0, 1, anchorX + shX, anchorY + shY); ctx.scale(1, SQ); ctx.rotate(phi); ctx.translate(-cam.x, -cam.y);
+  ctx.setTransform(HD, 0, 0, HD, HD * (anchorX + shX), HD * (anchorY + shY)); ctx.scale(1, SQ); ctx.rotate(phi); ctx.translate(-cam.x, -cam.y);
   ctx.fillStyle = snowPat; ctx.fillRect(cam.x - 900, cam.y - 900, 1800, 1800);
   if (K.out === 'east' && seaPat) { ctx.fillStyle = seaPat; ctx.fillRect(WS - 2, cam.y - 1200, 1600, 2400); }
   ctx.drawImage(ground, 0, 0);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(HD, 0, 0, HD, 0, 0);
   const playing = S.mode === 'play' || S.mode === 'clear' || S.mode === 'pause';
 
   // ground markers: target beacons
@@ -1613,11 +1709,12 @@ function render() {
   if (playing && S.boss) shadow(S.boss.x, S.boss.y, 40);
   if (playing) { for (const j of jets) if (j.delay <= 0) shadow(j.x, j.y, 14); for (const m of missiles) shadow(m.x, m.y, 4); }
 
-  drawTraffic(false); drawTumbles();
+  drawTumbles();
   // ---- ground objects, y-sorted ----
   const list = [];
   for (const s of statics) list.push(s);
   if (playing) for (const e of enemies) list.push(e);
+  for (const c of cars) if (!c.hidden) list.push({ kind: c.kind || 'car_red', x: c.ax === 'x' ? c.p : c.c, y: c.ax === 'x' ? c.c : c.p, h: c.ax === 'x' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? H : -H), moving: true });
   const drawn = [];
   const items = [];
   for (const o of list) { const [sx, sy] = proj(o.x, o.y); if (onScreen(sx, sy, 70)) items.push([sy, o]); }
@@ -1626,7 +1723,7 @@ function render() {
     if (o.kind === 'tank') {
       const r1 = drawStack('tank', o.x, o.y, o.h); if (r1) drawn.push(r1);
       const [sx, sy] = proj(o.x, o.y); const b = bake('turret', angIdx(o.th + phi - Math.PI / 2));
-      ctx.drawImage(b.c, Math.round(sx - b.ax), Math.round(sy - 6 - b.ay));
+      ctx.drawImage(b.c, rp(sx - b.ax), rp(sy - 6 - b.ay), b.w, b.h);
     } else { const r1 = drawStack(o.kind, o.x, o.y, o.h); if (r1) { drawn.push(r1); r1.o = o; if (o.blades !== undefined) drawBlades(o); } }
   }
   // ---- air objects ----
@@ -1634,7 +1731,7 @@ function render() {
   if (playing) {
     const SY = (x, y) => proj(x, y)[1];
     for (const g of gifts) air.push([SY(g.x, g.y), () => drawStack(g.kind, g.x, g.y, g.h, g.alt)]);
-    if (S.boss) { const B = S.boss; air.push([SY(B.x, B.y), () => { const r = drawStack(B.final ? 'blimp_x' : 'blimp', B.x, B.y, B.h, B.alt); if (r) { drawn.push(r); if (B.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = B.flash * 3; ctx.drawImage(r.b.c, Math.round(r.sx - r.b.ax), Math.round(r.sy - r.alt - r.b.ay)); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } } }]); }
+    if (S.boss) { const B = S.boss; air.push([SY(B.x, B.y), () => { const r = drawStack(B.final ? 'blimp_x' : 'blimp', B.x, B.y, B.h, B.alt); if (r) { drawn.push(r); if (B.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = B.flash * 3; ctx.drawImage(r.b.c, rp(r.sx - r.b.ax), rp(r.sy - r.alt - r.b.ay), r.b.w, r.b.h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } } }]); }
     for (const m of missiles) air.push([SY(m.x, m.y), () => { const r = drawStack('missile', m.x, m.y, m.h, m.alt); if (r) drawn.push(r); }]);
     for (const j of jets) if (j.delay <= 0) air.push([SY(j.x, j.y), () => { const r = drawStack('jet', j.x, j.y, j.h, ALT + 6); if (r) drawn.push(r); }]);
     for (const b of bombs) air.push([SY(b.x, b.y), () => { const [sx, sy] = proj(b.x, b.y); ctx.fillStyle = '#0b0a14'; ctx.fillRect(Math.round(sx) - 1, Math.round(sy - b.alt) - 2, 3, 4); ctx.fillStyle = '#5a5a6a'; ctx.fillRect(Math.round(sx), Math.round(sy - b.alt) - 1, 1, 2); }]);
@@ -1655,11 +1752,14 @@ function render() {
   // ---- night lighting (banded, palette-like) ----
   lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
   const dawn = playing ? clamp(1 - S.time / 15, 0, 1) * 0.35 : 0;
-  lctx.clearRect(0, 0, VW, VH);
+  lctx.setTransform(HD, 0, 0, HD, 0, 0); lctx.clearRect(0, 0, VW, VH);
   lctx.fillStyle = `rgba(${R.dark[0] + dawn * 120 | 0},${R.dark[1] + dawn * 40 | 0},${R.dark[2] + dawn * 30 | 0},${0.68 - dawn * 0.3})`; lctx.fillRect(0, 0, VW, VH);
   lctx.globalCompositeOperation = 'destination-out'; lctx.fillStyle = '#000';
   for (const d of drawn) {
-    if (!d.b.e) continue; lightHole(d.sx, d.sy - d.alt - 6, d.o && d.o.kind === 'apartment' ? 30 : 18, 0.38);
+    if (!d.b.e) continue;
+    if (d.o && d.o.lamp) { const [lx, ly] = proj(d.o.x + Math.cos(d.o.h) * 5, d.o.y + Math.sin(d.o.h) * 5); lightHole(lx, ly, 24, 0.75); continue; }
+    if (d.o && (d.o.moving || d.o.parked)) { if (d.o.moving) { const [lx, ly] = proj(d.o.x + Math.cos(d.o.h) * 12, d.o.y + Math.sin(d.o.h) * 12); lightHole(lx, ly, 11, 0.6); } continue; }
+    lightHole(d.sx, d.sy - d.alt - 6, d.o && d.o.kind === 'apartment' ? 30 : 18, 0.38);
   }
   for (const s of statics) if (s.fire) { const [sx, sy] = proj(s.x, s.y); if (onScreen(sx, sy)) lightHole(sx, sy - 4, 24 + Math.sin(t * 13 + s.x) * 2, 0.9); }
   if (playing) {
@@ -1679,11 +1779,11 @@ function render() {
     const sp = pts.map(p => proj(p[0], p[1])); lctx.beginPath(); lctx.moveTo(sp[0][0], sp[0][1]); lctx.lineTo(sp[1][0], sp[1][1]); lctx.lineTo(sp[2][0], sp[2][1]); lctx.closePath(); lctx.fill();
   }
   lctx.globalAlpha = 1;
-  ctx.drawImage(lightC, 0, 0);
+  ctx.drawImage(lightC, 0, 0, VW, VH);
 
   // ---- additive pass: emissive voxels + glows ----
   ctx.globalCompositeOperation = 'lighter';
-  for (const d of drawn) if (d.b.e) ctx.drawImage(d.b.e, Math.round(d.sx - d.b.ex), Math.round(d.sy - d.alt - d.b.ey));
+  for (const d of drawn) if (d.b.e) ctx.drawImage(d.b.e, rp(d.sx - d.b.ex), rp(d.sy - d.alt - d.b.ey), d.b.ew, d.b.eh);
   for (const s of searchlights) {
     const [sx, sy] = proj(s.x + Math.cos(s.a) * 150, s.y + Math.sin(s.a) * 150); addGlow('#6a7aa0', sx, sy, 22, 0.5);
     const [bx, by] = proj(s.x, s.y); addGlow('#ffffff', bx, by, 5, 0.9);
@@ -1699,7 +1799,6 @@ function render() {
   }
   for (const p of parts) if (p.add || p.type === 'blast') drawPart(p);
   ctx.globalCompositeOperation = 'source-over';
-  drawTraffic(true);
   if (K.aurora) { // northern lights washing over the snow (Lapland)
     const cols = ['#3aff9a', '#2ad8c8', '#a060ff'];
     for (let b2 = 0; b2 < 3; b2++) { ctx.fillStyle = cols[b2]; ctx.globalAlpha = 0.07 + 0.03 * Math.sin(t * 0.7 + b2);
@@ -1829,7 +1928,8 @@ function drawRoute() {
   const shown = drawGlobe(gx, gy, r, spin, marks);
   // the sleigh rides just above the globe, nose west
   const b = bake('sleigh', N_ANG / 4 | 0); const bob = Math.sin(S.t * 4) * 2;
-  ctx.drawImage(b.c, Math.round(gx - b.c.width * 0.25), Math.round(gy - r - b.c.height * 0.5 - 2 + bob), Math.round(b.c.width * 0.5), Math.round(b.c.height * 0.5));
+  if (TEAM.im) drawTeam(ctx, Math.PI / 2, gx, gy - r - 12 + bob, 0.6, Math.floor(S.t * 10));
+  else ctx.drawImage(b.c, rp(gx - b.w * 0.25), rp(gy - r - b.h * 0.5 - 2 + bob), b.w * 0.5, b.h * 0.5);
   textC("SANTA'S ROUTE", portrait ? VW / 2 : VW * 0.3, 8, '#ffd24a', 2);
   textC(S.eve ? 'CHRISTMAS EVE: CHASING MIDNIGHT, HOME LAST' : lap > 1 ? 'LAP ' + lap + ' - FASTER & MEANER' : 'FOLLOWING MIDNIGHT WEST', portrait ? VW / 2 : VW * 0.3, 24, '#cfb0ff');
   const top = portrait ? gy + r + 14 : 40, x0 = Math.round(portrait ? VW * 0.16 : VW * 0.06), gap = Math.min(26, (VH - top - 22) / RT.length);
@@ -1867,8 +1967,9 @@ function drawSleigh() {
   ctx.imageSmoothingEnabled = false;
   // outline pass: dark silhouette via 4 offsets is costly live; draw a 1px under-shadow instead
   const gal = 'sleigh_f' + (Math.floor(S.t * (P.boosting ? 14 : 9)) % 4), SI = IMG[gal] ? gal : 'sleigh';
-  stackTo(ctx, IMG[SI], m, a, Math.round(sx), Math.round(sy - alt), z => Math.round((z - 6) * roll * 0.35));
-  if (IMG[SI + '_e']) { ctx.globalCompositeOperation = 'lighter'; stackTo(ctx, IMG[SI + '_e'], m, a, Math.round(sx), Math.round(sy - alt), z => Math.round((z - 6) * roll * 0.35)); ctx.globalCompositeOperation = 'source-over'; }
+  if (TEAM.im) drawTeam(ctx, a, sx, sy - alt - 4, 1, Math.floor(S.t * (P.boosting ? 14 : 10)), roll * 0.16);
+  else stackTo(ctx, IMG[SI], m, a, Math.round(sx), Math.round(sy - alt), z => Math.round((z - 6) * roll * 0.35));
+  if (!TEAM.im && IMG[SI + '_e']) { ctx.globalCompositeOperation = 'lighter'; stackTo(ctx, IMG[SI + '_e'], m, a, Math.round(sx), Math.round(sy - alt), z => Math.round((z - 6) * roll * 0.35)); ctx.globalCompositeOperation = 'source-over'; }
   // landing reticle for gifts (predicted)
   if (!P.dead && S.mode === 'play') {
     const { lx, ly, best } = dropAim();
@@ -2041,7 +2142,7 @@ function frame(ts) {
 (async function boot() {
   resize(); addEventListener('resize', resize);
   ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, VW, VH); textC('LOADING...', VW / 2, VH / 2, '#fff', 2);
-  await loadModels(); await loadVFX();
+  await loadModels(); await loadTeam(); await loadVFX();
   if (isFinite(PICK.lat) && isFinite(PICK.lon)) { HOME.lat = PICK.lat; HOME.lon = PICK.lon; HOME.cont = contOf(PICK.lat, PICK.lon); if (PICK.city) HOME.city = PICK.city; }
   themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive);
   buildWorld(HOME); applyWeather();
