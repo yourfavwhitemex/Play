@@ -817,7 +817,7 @@ function layoutButtons() {
   btns.boost = { x: VW - m - sm, y: VH - m - big - 4 - sm, w: sm, h: sm, label: 'BOOST', col: '#3a8ad8' };
   btns.loop = { x: VW - m - sm, y: btns.boost.y - 4 - sm, w: sm, h: sm, label: 'LOOP', col: '#8a4ad8' };
   btns.mute = { x: VW - 18, y: 22, w: 14, h: 10, label: '', col: '#333' };
-  btns.cam = { x: VW - 42, y: 21, w: 20, h: 12 };
+  btns.cam = { x: btns.flare.x, y: btns.flare.y - 4 - sm, w: sm, h: sm, label: 'CAM', col: '#3a8a5a' }; // with the other controls
 }
 addEventListener('keydown', e => {
   if (townInput && document.activeElement === townInput) return;
@@ -849,7 +849,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audioUnlock(); const p = toView(e);
   if (inB(btns.mute, p)) { toggleMute(); return; }
   if (S.mode === 'splash') { S.mode = 'title'; return; }
-  if ((S.mode === 'play' || S.mode === 'pause') && inB(btns.cam, p)) { toggleView(); return; }
+  if ((S.mode === 'play' || S.mode === 'pause') && inB(btns.cam, p)) { btns.cam.pressT = S.t; toggleView(); return; }
   if (S.mode === 'title' && S.askNow) { if (inB(btns.ask1, p)) { S.askNow = false; askLocation(); } else if (inB(btns.ask2, p)) { S.askNow = false; S.picker = { page: 0 }; } else if (inB(btns.ask3, p)) { S.askNow = false; } return; }
   if (S.mode === 'title' && !S.picker && btns.eve && inB(btns.eve, p)) { startFromMenu(true); return; }
   if (S.mode === 'over' && inB(btns.share, p)) { shareRun(); return; }
@@ -2161,6 +2161,21 @@ function liveButton(kind, b, active) {
     const legs = [[1, 3], [3, 1], [1, 3], [3, 1]][gal]; R(dx + 1, dy + 4, 1, legs[0], '#4a2e1a'); R(dx + 7, dy + 4, 1, legs[1], '#4a2e1a');
     R(dx + 12, dy - 1, 1, 1, '#ff3a3a'); if (on) { ctx.globalAlpha = 0.5; R(dx + 11, dy - 2, 3, 3, '#ff6a6a'); ctx.globalAlpha = 1; }
     const th = Math.round((sh - 4) * P.boost); R(2, 2, 3, sh - 4, '#0b0a14'); R(3, sh - 2 - th, 1, th, on ? '#ffffff' : '#8ad0ff'); // tank
+  } else if (kind === 'cam') { // shows the view you're in; tap to switch
+    const ck = cockpitOn();
+    if (!ck) { // overhead: a tiny town from above with the sleigh crossing it
+      R(0, 0, W, sh, '#1e3a2a');
+      for (let i = 0; i < 3; i++) { R(0, Math.round(sh * (0.2 + i * 0.3)), W, 2, '#3a3a46'); R(Math.round(W * (0.15 + i * 0.35)), 0, 2, sh, '#3a3a46'); }
+      for (let i = 0; i < 4; i++) { const hx = Math.round(W * (0.3 + (i % 2) * 0.35)) - 3, hy = Math.round(sh * (0.32 + (i >> 1) * 0.3)) - 3; R(hx - 1, hy - 1, 6, 6, '#0b0a14'); R(hx, hy, 4, 4, '#a8483a'); R(hx + 1, hy + 4, 2, 1, '#ffd890'); }
+      const sx = ((t * 10) % (W + 10)) - 5, sy = sh * 0.55 + Math.sin(t * 2) * 3; R(sx - 2, sy - 1, 5, 3, '#0b0a14'); R(sx - 1, sy, 3, 1, '#d8323c'); R(sx + 3, sy, 1, 1, '#ff3a3a');
+    } else { // cockpit: horizon, stars, reindeer from behind
+      R(0, 0, W, sh * 0.55, '#151238'); R(0, sh * 0.55, W, sh * 0.45, '#24402c'); R(0, sh * 0.55, W, 1, '#8a94c8');
+      for (let i = 0; i < 4; i++) R((i * 11 + 4) % W, (i * 5 + 2) % (sh * 0.45), 1, 1, '#ffffff');
+      const gal = Math.floor(t * 10) % 2;
+      for (const [dx, sc] of [[-0.22, 1], [0, 1], [0.22, 1]]) { const x = Math.round(W * (0.5 + dx)), y = Math.round(sh * 0.62) + (gal ^ (dx > 0) ? 1 : 0); R(x - 2, y - 3, 4, 5, '#0b0a14'); R(x - 1, y - 2, 2, 3, '#8a5c38'); R(x - 2, y - 5, 1, 2, '#c8a06a'); R(x + 1, y - 5, 1, 2, '#c8a06a'); }
+      R(Math.round(W * 0.5) - 1, Math.round(sh * 0.62) - 4, 2, 1, '#ff3a3a');
+      R(0, sh - 4, W, 4, '#6a1a1a'); R(0, sh - 4, W, 1, '#ffd24a');
+    }
   } else if (kind === 'flare') {
     const cap = flareCap(), n = P.flares, rech = P.flares < cap ? clamp(P.flareT / (10 - 2 * S.U.flare), 0, 1) : 0, fired = S.t - (S.flareShot || -9);
     R(0, 0, W, sh, '#2a1a14'); R(0, 0, W, sh * 0.45, '#1e120e');
@@ -2224,8 +2239,6 @@ function drawHUD() {
     const low = PA() < ALT - 10, high = PA() >= ALT + 22;
     if (P.loopT) text('LOOP!', ax + 12, yy - 2, '#c89aff'); else if (low) text('UNDER RADAR', ax + 12, yy - 2, '#7dff9a'); else if (high) text('ABOVE LIGHTS', ax + 12, yy - 2, '#c8b0ff');
   }
-  // view switch
-  { const cb = btns.cam; ctx.fillStyle = '#0b0a14'; ctx.fillRect(cb.x - 1, cb.y - 1, cb.w + 2, cb.h + 2); ctx.fillStyle = ck ? '#3a8a5a' : '#26214a'; ctx.fillRect(cb.x, cb.y, cb.w, cb.h); textC('CAM', cb.x + cb.w / 2, cb.y + 4, '#ffffff', 1, null); }
   // mute
   const mb = btns.mute; ctx.fillStyle = AU.muted ? '#6a6070' : '#cfe0ff'; ctx.fillRect(mb.x, mb.y + 3, 3, 4); ctx.fillRect(mb.x + 3, mb.y + 1, 2, 8);
   if (AU.muted) { ctx.fillStyle = '#ff4a4a'; for (let i = 0; i < 6; i++) ctx.fillRect(mb.x + 7 + i, mb.y + 2 + i, 1, 1); } else { ctx.fillRect(mb.x + 7, mb.y + 3, 1, 4); ctx.fillRect(mb.x + 9, mb.y + 2, 1, 6); }
@@ -2235,7 +2248,7 @@ function drawHUD() {
   if (S.spotted) textC('SPOTTED', VW / 2, 32, '#cfe0ff');
   if (S.turnBack) textC('TURN BACK', VW / 2, VH * 0.4, '#ffb04a', 2);
   // buttons + joystick
-  liveButton('drop', btns.drop, input.dropFlash || S.aimBest); liveButton('flare', btns.flare, btns.flare.down); liveButton('boost', btns.boost, btns.boost.down || P.boosting); liveButton('loop', btns.loop, btns.loop.down || !!P.loopT);
+  liveButton('drop', btns.drop, input.dropFlash || S.aimBest); liveButton('flare', btns.flare, btns.flare.down); liveButton('boost', btns.boost, btns.boost.down || P.boosting); liveButton('loop', btns.loop, btns.loop.down || !!P.loopT); btns.cam.down = S.t - (btns.cam.pressT || -9) < 0.12; liveButton('cam', btns.cam, cockpitOn());
   if (joy) {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 22, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(Math.round(joy.x0 + clamp(joy.x - joy.x0, -22, 22)) - 4, Math.round(joy.y0 + clamp(joy.y - joy.y0, -22, 22)) - 4, 8, 8);
