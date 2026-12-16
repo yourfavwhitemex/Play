@@ -29,3 +29,6 @@ Play: https://play.victorianuestra.com/silent-night-96/
 - Night lighting: the [LutLight2D](https://github.com/NullTale/LutLight2D) palette-lighting idea (technique only). Iris wipe after [Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader).
 - Sound: HAP 8-Bit SFX & Music Pack V2 (Hunter Audio Production) and Weather Elements Freebie (CC BY 4.0). See `audio/NOTICE.txt`.
 - Live weather: [Open-Meteo](https://open-meteo.com). Town names: BigDataCloud reverse geocoding. Land map for the globe: global-land-mask.
+
+### 32-bit pass
+The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). The Santa team and cockpit reindeer come from MexGaming's own 8-direction sprite pack (`sprites/santa_team*.png`, `sprites/deer_rear*.png`).
