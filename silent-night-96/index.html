@@ -36,6 +36,7 @@ const SQ = 0.75, N_ANG = 72, ALT = 46, WS = 1536, BS = 192, ROAD = 30;
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let VW = 240, VH = 400, SCALE = 4;
+let QMAX = 3; // auto quality cap: drops to 2, then 1 (classic) if a device can't keep up
 let HD = 2; // 32-bit pass: real pixels per game pixel (2, or 3 when the screen scale is 3); UI stays chunky
 const rp = v => Math.round(v * HD) / HD; // snap to a real (half-logical) pixel
 const lightC = document.createElement('canvas'), lctx = lightC.getContext('2d');
@@ -44,12 +45,12 @@ function resize() {
   const dpr = window.devicePixelRatio || 1;
   const dw = Math.round(innerWidth * dpr), dh = Math.round(innerHeight * dpr);
   SCALE = Math.max(2, Math.floor(Math.min(dw, dh) / 236)); if (SCALE > 3 && SCALE % 2) SCALE--;
-  const hd = SCALE === 3 ? 3 : 2; if (hd !== HD) { HD = hd; if (BAKE) BAKE.clear(); if (GLOW) for (const k in GLOW) delete GLOW[k]; }
+  const hd = Math.min(SCALE === 3 ? 3 : 2, QMAX); if (hd !== HD) { HD = hd; bakeClear(); if (GLOW) for (const k in GLOW) delete GLOW[k]; }
   VW = Math.ceil(dw / SCALE); VH = Math.ceil(dh / SCALE);
   cv.width = VW * HD; cv.height = VH * HD;
   cv.style.width = (VW * SCALE / dpr) + 'px'; cv.style.height = (VH * SCALE / dpr) + 'px';
-  lightC.width = VW * HD; lightC.height = VH * HD;
-  ctx.imageSmoothingEnabled = false; lctx.imageSmoothingEnabled = false; lctx.setTransform(HD, 0, 0, HD, 0, 0);
+  lightC.width = VW; lightC.height = VH;
+  ctx.imageSmoothingEnabled = false; lctx.imageSmoothingEnabled = false;
   layoutButtons();
 }
 
@@ -128,13 +129,30 @@ function stackTo(g, im, m, a, cx, cy, xoffs, sq = SQ, k = 1) {
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
+const BK = { n: 0, budget: 5, px: 0, maxPx: 22e6 }; // new bakes per frame; cached pixels (iOS caps canvas memory)
+const scratchA = document.createElement('canvas'), scratchB = document.createElement('canvas');
+function bakeClear() { for (const v of BAKE.values()) { v.c.width = v.c.height = 0; if (v.e) v.e.width = v.e.height = 0; } BAKE.clear(); BK.px = 0; }
+function bakeEvict() {
+  for (const [k, v] of BAKE) { if (BK.px <= BK.maxPx * 0.8) break; if (v.used === S.t) continue; BK.px -= v.px; v.c.width = v.c.height = 0; if (v.e) v.e.width = v.e.height = 0; BAKE.delete(k); }
+}
 function bake(name, idx, sq = SQ) {
-  const key = name + '|' + idx + (sq === SQ ? '' : '|' + sq); let b = BAKE.get(key); if (b) return b;
+  const key = name + '|' + idx + (sq === SQ ? '' : '|' + sq); let b = BAKE.get(key);
+  if (b) { if (b.used !== S.t) { b.used = S.t; BAKE.delete(key); BAKE.set(key, b); } return b; }
+  if (BK.n >= BK.budget) { // over this frame's budget: borrow the nearest angle already baked
+    const suf = sq === SQ ? '' : '|' + sq;
+    for (let d = 1; d <= 12; d++) for (const j of [idx + d, idx - d]) { const nb = BAKE.get(name + '|' + ((j % N_ANG) + N_ANG) % N_ANG + suf); if (nb) { nb.used = S.t; return nb; } }
+  }
+  BK.n++; b = bakeNow(name, idx, sq); b.used = S.t; BAKE.set(key, b);
+  BK.px += b.px; if (BK.px > BK.maxPx) bakeEvict();
+  return b;
+}
+function bakeNow(name, idx, sq) {
+  let b;
   const m = MODELS[name], a = idx / N_ANG * TAU;
   const D = Math.ceil(Math.hypot(m.w, m.l)) + 4, H = Math.ceil(D * sq) + m.h + 4;
   const cx = D / 2, cy = H - 2 - D * sq / 2;
   const DW = D * HD, DH = H * HD;
-  const raw = document.createElement('canvas'); raw.width = DW; raw.height = DH;
+  const raw = scratchA; raw.width = DW; raw.height = DH; // resizing clears it
   const rg = raw.getContext('2d'); rg.imageSmoothingEnabled = false;
   stackTo(rg, IMG[name], m, a, cx, cy, null, sq, HD);
   // 32-bit shading: soft top light + darker base (ambient occlusion), clipped to the model
@@ -144,7 +162,7 @@ function bake(name, idx, sq = SQ) {
   gr.addColorStop(0, 'rgba(255,240,220,0.10)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(8,6,24,0.32)');
   rg.fillStyle = gr; rg.fillRect(0, 0, DW, DH); rg.globalCompositeOperation = 'source-over';
   // outline the finished stack once (never per slice): 1 real pixel
-  const sil = document.createElement('canvas'); sil.width = DW; sil.height = DH;
+  const sil = scratchB; sil.width = DW; sil.height = DH;
   const sg = sil.getContext('2d'); sg.drawImage(raw, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#0b0a14'; sg.fillRect(0, 0, DW, DH);
   const out = document.createElement('canvas'); out.width = DW + 2; out.height = DH + 2;
   const og = out.getContext('2d');
@@ -157,7 +175,8 @@ function bake(name, idx, sq = SQ) {
     stackTo(eg, IMG[name + '_e'], m, a, cx, cy, null, sq, HD);
     b.e = e; b.ex = cx; b.ey = cy; b.ew = D; b.eh = H;
   }
-  BAKE.set(key, b); return b;
+  b.px = out.width * out.height + (b.e ? b.e.width * b.e.height : 0);
+  return b;
 }
 const angIdx = a => ((Math.round(a / TAU * N_ANG) % N_ANG) + N_ANG) % N_ANG;
 
@@ -1691,12 +1710,15 @@ function glowSprite(col, r) {
   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
   c.lr = r; return GLOW[k] = c;
 }
-function lightHole(sx, sy, r, strength = 1) {
-  // smooth falloff (32-bit) with a faint inner step so it still reads as pixel lighting
-  const g = lctx; g.save(); g.translate(sx, sy); g.scale(1, SQ);
-  const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+const HOLE = (() => { // one soft light pool, scaled per use (32-bit falloff, faint inner step)
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(0,0,0,0.92)'); gr.addColorStop(0.4, 'rgba(0,0,0,0.72)'); gr.addColorStop(0.42, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalAlpha = Math.min(1, strength); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); g.globalAlpha = 1;
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })();
+function lightHole(sx, sy, r, strength = 1) {
+  if (sx < -r || sx > VW + r || sy < -r || sy > VH + r) return;
+  const g = lctx; g.globalAlpha = Math.min(1, strength); g.imageSmoothingEnabled = true;
+  g.drawImage(HOLE, sx - r, sy - r * SQ, r * 2, r * 2 * SQ); g.globalAlpha = 1;
 }
 function addGlow(col, sx, sy, r, a = 1) { ctx.globalAlpha = a; ctx.drawImage(glowSprite(col, r), rp(sx - r), rp(sy - r), r * 2, r * 2); ctx.globalAlpha = 1; }
 
@@ -1784,7 +1806,7 @@ function render() {
   // ---- night lighting (banded, palette-like) ----
   lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
   const dawn = playing ? clamp(1 - S.time / 15, 0, 1) * 0.35 : 0;
-  lctx.setTransform(HD, 0, 0, HD, 0, 0); lctx.clearRect(0, 0, VW, VH);
+  lctx.clearRect(0, 0, VW, VH);
   lctx.fillStyle = `rgba(${R.dark[0] + dawn * 120 | 0},${R.dark[1] + dawn * 40 | 0},${R.dark[2] + dawn * 30 | 0},${0.68 - dawn * 0.3})`; lctx.fillRect(0, 0, VW, VH);
   lctx.globalCompositeOperation = 'destination-out'; lctx.fillStyle = '#000';
   for (const d of drawn) {
@@ -1811,7 +1833,7 @@ function render() {
     const sp = pts.map(p => proj(p[0], p[1])); lctx.beginPath(); lctx.moveTo(sp[0][0], sp[0][1]); lctx.lineTo(sp[1][0], sp[1][1]); lctx.lineTo(sp[2][0], sp[2][1]); lctx.closePath(); lctx.fill();
   }
   lctx.globalAlpha = 1;
-  ctx.drawImage(lightC, 0, 0, VW, VH);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(lightC, 0, 0, VW, VH); ctx.imageSmoothingEnabled = false;
 
   // ---- additive pass: emissive voxels + glows ----
   ctx.globalCompositeOperation = 'lighter';
@@ -2182,9 +2204,13 @@ function drawMenu() {
 
 /* ---------------- loop ---------------- */
 let last = 0;
+const PERF = { ema: 0.016, slow: 0 };
 function frame(ts) {
-  const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+  const raw = (ts - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = ts;
   if (S.mode === 'play' && !S.playStart) S.playStart = S.t;
+  // auto quality: sustained slow frames while flying -> step the detail down (3x -> 2x -> classic)
+  if (S.mode === 'play' && raw < 0.2) { PERF.ema += (raw - PERF.ema) * 0.05; PERF.slow = PERF.ema > 0.026 ? PERF.slow + raw : 0; if (PERF.slow > 2.5 && HD > 1) { QMAX = HD - 1; PERF.slow = 0; PERF.ema = 0.016; resize(); } }
+  BK.n = 0; BK.budget = S.mode === 'play' ? 5 : 40;
   update(dt); render();
   requestAnimationFrame(frame);
 }
