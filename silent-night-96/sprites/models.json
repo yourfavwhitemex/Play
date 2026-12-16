@@ -1,0 +1,683 @@
+{
+ "sleigh": {
+  "w": 24,
+  "l": 56,
+  "h": 22,
+  "src": "sprites/sleigh.png",
+  "emi": "sprites/sleigh_e.png"
+ },
+ "sleigh_f0": {
+  "w": 24,
+  "l": 56,
+  "h": 22,
+  "src": "sprites/sleigh_f0.png",
+  "emi": "sprites/sleigh_f0_e.png"
+ },
+ "sleigh_f1": {
+  "w": 24,
+  "l": 56,
+  "h": 22,
+  "src": "sprites/sleigh_f1.png",
+  "emi": "sprites/sleigh_f1_e.png"
+ },
+ "sleigh_f2": {
+  "w": 24,
+  "l": 56,
+  "h": 22,
+  "src": "sprites/sleigh_f2.png",
+  "emi": "sprites/sleigh_f2_e.png"
+ },
+ "sleigh_f3": {
+  "w": 24,
+  "l": 56,
+  "h": 22,
+  "src": "sprites/sleigh_f3.png",
+  "emi": "sprites/sleigh_f3_e.png"
+ },
+ "house_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/house_a.png",
+  "emi": "sprites/house_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "house_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/house_b.png",
+  "emi": "sprites/house_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "house_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/house_c.png",
+  "emi": "sprites/house_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "apartment": {
+  "w": 36,
+  "l": 30,
+  "h": 40,
+  "src": "sprites/apartment.png",
+  "emi": "sprites/apartment_e.png"
+ },
+ "tank": {
+  "w": 22,
+  "l": 30,
+  "h": 9,
+  "src": "sprites/tank.png"
+ },
+ "turret": {
+  "w": 24,
+  "l": 40,
+  "h": 6,
+  "src": "sprites/turret.png"
+ },
+ "sam": {
+  "w": 22,
+  "l": 34,
+  "h": 16,
+  "src": "sprites/sam.png",
+  "emi": "sprites/sam_e.png"
+ },
+ "flak": {
+  "w": 24,
+  "l": 24,
+  "h": 12,
+  "src": "sprites/flak.png"
+ },
+ "missile": {
+  "w": 8,
+  "l": 20,
+  "h": 8,
+  "src": "sprites/missile.png",
+  "emi": "sprites/missile_e.png"
+ },
+ "jet": {
+  "w": 34,
+  "l": 40,
+  "h": 10,
+  "src": "sprites/jet.png",
+  "emi": "sprites/jet_e.png"
+ },
+ "pine": {
+  "w": 20,
+  "l": 20,
+  "h": 30,
+  "src": "sprites/pine.png"
+ },
+ "snowman": {
+  "w": 14,
+  "l": 14,
+  "h": 22,
+  "src": "sprites/snowman.png"
+ },
+ "wreck": {
+  "w": 18,
+  "l": 26,
+  "h": 8,
+  "src": "sprites/wreck.png",
+  "emi": "sprites/wreck_e.png"
+ },
+ "gift_r": {
+  "w": 8,
+  "l": 8,
+  "h": 8,
+  "src": "sprites/gift_r.png"
+ },
+ "gift_g": {
+  "w": 8,
+  "l": 8,
+  "h": 8,
+  "src": "sprites/gift_g.png"
+ },
+ "gift_b": {
+  "w": 8,
+  "l": 8,
+  "h": 8,
+  "src": "sprites/gift_b.png"
+ },
+ "eu_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/eu_a.png",
+  "emi": "sprites/eu_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "eu_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/eu_b.png",
+  "emi": "sprites/eu_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "eu_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/eu_c.png",
+  "emi": "sprites/eu_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "as_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/as_a.png",
+  "emi": "sprites/as_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "as_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/as_b.png",
+  "emi": "sprites/as_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "as_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/as_c.png",
+  "emi": "sprites/as_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "au_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/au_a.png",
+  "emi": "sprites/au_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "au_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/au_b.png",
+  "emi": "sprites/au_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "au_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/au_c.png",
+  "emi": "sprites/au_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sa_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sa_a.png",
+  "emi": "sprites/sa_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sa_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sa_b.png",
+  "emi": "sprites/sa_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sa_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sa_c.png",
+  "emi": "sprites/sa_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "na_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/na_a.png",
+  "emi": "sprites/na_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "na_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/na_b.png",
+  "emi": "sprites/na_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "na_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/na_c.png",
+  "emi": "sprites/na_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sb_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sb_a.png",
+  "emi": "sprites/sb_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sb_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sb_b.png",
+  "emi": "sprites/sb_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "sb_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/sb_c.png",
+  "emi": "sprites/sb_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "us_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/us_a.png",
+  "emi": "sprites/us_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "us_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/us_b.png",
+  "emi": "sprites/us_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "us_c": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/us_c.png",
+  "emi": "sprites/us_c_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "palm": {
+  "w": 26,
+  "l": 26,
+  "h": 34,
+  "src": "sprites/palm.png"
+ },
+ "broadleaf": {
+  "w": 22,
+  "l": 22,
+  "h": 26,
+  "src": "sprites/broadleaf.png"
+ },
+ "tower_neon": {
+  "w": 32,
+  "l": 28,
+  "h": 48,
+  "src": "sprites/tower_neon.png",
+  "emi": "sprites/tower_neon_e.png"
+ },
+ "cabin_a": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/cabin_a.png",
+  "emi": "sprites/cabin_a_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "cabin_b": {
+  "w": 32,
+  "l": 32,
+  "h": 26,
+  "src": "sprites/cabin_b.png",
+  "emi": "sprites/cabin_b_e.png",
+  "chim": [
+   6.0,
+   -3.0
+  ],
+  "target": true
+ },
+ "kota": {
+  "w": 22,
+  "l": 22,
+  "h": 24,
+  "src": "sprites/kota.png",
+  "emi": "sprites/kota_e.png"
+ },
+ "deer": {
+  "w": 10,
+  "l": 16,
+  "h": 14,
+  "src": "sprites/deer.png"
+ },
+ "pagoda": {
+  "w": 34,
+  "l": 34,
+  "h": 52,
+  "src": "sprites/pagoda.png",
+  "emi": "sprites/pagoda_e.png"
+ },
+ "torii": {
+  "w": 26,
+  "l": 8,
+  "h": 22,
+  "src": "sprites/torii.png"
+ },
+ "cherry": {
+  "w": 22,
+  "l": 22,
+  "h": 24,
+  "src": "sprites/cherry.png"
+ },
+ "lantern": {
+  "w": 8,
+  "l": 8,
+  "h": 12,
+  "src": "sprites/lantern.png",
+  "emi": "sprites/lantern_e.png"
+ },
+ "opera": {
+  "w": 48,
+  "l": 64,
+  "h": 34,
+  "src": "sprites/opera.png",
+  "emi": "sprites/opera_e.png"
+ },
+ "arch_bridge": {
+  "w": 30,
+  "l": 160,
+  "h": 46,
+  "src": "sprites/arch_bridge.png",
+  "emi": "sprites/arch_bridge_e.png"
+ },
+ "umb_a": {
+  "w": 14,
+  "l": 14,
+  "h": 12,
+  "src": "sprites/umb_a.png"
+ },
+ "umb_b": {
+  "w": 14,
+  "l": 14,
+  "h": 12,
+  "src": "sprites/umb_b.png"
+ },
+ "umb_c": {
+  "w": 14,
+  "l": 14,
+  "h": 12,
+  "src": "sprites/umb_c.png"
+ },
+ "cathedral": {
+  "w": 40,
+  "l": 56,
+  "h": 64,
+  "src": "sprites/cathedral.png",
+  "emi": "sprites/cathedral_e.png"
+ },
+ "stall_a": {
+  "w": 18,
+  "l": 16,
+  "h": 16,
+  "src": "sprites/stall_a.png",
+  "emi": "sprites/stall_a_e.png"
+ },
+ "stall_b": {
+  "w": 18,
+  "l": 16,
+  "h": 16,
+  "src": "sprites/stall_b.png",
+  "emi": "sprites/stall_b_e.png"
+ },
+ "xmas_tree": {
+  "w": 30,
+  "l": 30,
+  "h": 52,
+  "src": "sprites/xmas_tree.png",
+  "emi": "sprites/xmas_tree_e.png"
+ },
+ "fountain": {
+  "w": 22,
+  "l": 22,
+  "h": 12,
+  "src": "sprites/fountain.png"
+ },
+ "favela": {
+  "w": 42,
+  "l": 42,
+  "h": 34,
+  "src": "sprites/favela.png",
+  "emi": "sprites/favela_e.png"
+ },
+ "rock_dome": {
+  "w": 56,
+  "l": 56,
+  "h": 56,
+  "src": "sprites/rock_dome.png",
+  "emi": "sprites/rock_dome_e.png"
+ },
+ "sky_a": {
+  "w": 30,
+  "l": 30,
+  "h": 64,
+  "src": "sprites/sky_a.png",
+  "emi": "sprites/sky_a_e.png"
+ },
+ "sky_b": {
+  "w": 30,
+  "l": 30,
+  "h": 54,
+  "src": "sprites/sky_b.png",
+  "emi": "sprites/sky_b_e.png"
+ },
+ "sky_c": {
+  "w": 30,
+  "l": 30,
+  "h": 46,
+  "src": "sprites/sky_c.png",
+  "emi": "sprites/sky_c_e.png"
+ },
+ "el_track": {
+  "w": 14,
+  "l": 48,
+  "h": 16,
+  "src": "sprites/el_track.png"
+ },
+ "el_train": {
+  "w": 12,
+  "l": 40,
+  "h": 10,
+  "src": "sprites/el_train.png",
+  "emi": "sprites/el_train_e.png"
+ },
+ "water_tower": {
+  "w": 20,
+  "l": 20,
+  "h": 34,
+  "src": "sprites/water_tower.png"
+ },
+ "mission": {
+  "w": 34,
+  "l": 44,
+  "h": 40,
+  "src": "sprites/mission.png",
+  "emi": "sprites/mission_e.png"
+ },
+ "taco_truck": {
+  "w": 14,
+  "l": 30,
+  "h": 14,
+  "src": "sprites/taco_truck.png",
+  "emi": "sprites/taco_truck_e.png"
+ },
+ "steeple": {
+  "w": 28,
+  "l": 40,
+  "h": 50,
+  "src": "sprites/steeple.png",
+  "emi": "sprites/steeple_e.png"
+ },
+ "joshua": {
+  "w": 22,
+  "l": 22,
+  "h": 28,
+  "src": "sprites/joshua.png"
+ },
+ "shrub": {
+  "w": 12,
+  "l": 12,
+  "h": 6,
+  "src": "sprites/shrub.png"
+ },
+ "boulder": {
+  "w": 22,
+  "l": 18,
+  "h": 12,
+  "src": "sprites/boulder.png"
+ },
+ "turbine": {
+  "w": 10,
+  "l": 14,
+  "h": 62,
+  "src": "sprites/turbine.png",
+  "emi": "sprites/turbine_e.png"
+ },
+ "barn": {
+  "w": 32,
+  "l": 40,
+  "h": 28,
+  "src": "sprites/barn.png",
+  "emi": "sprites/barn_e.png"
+ },
+ "silo": {
+  "w": 16,
+  "l": 16,
+  "h": 38,
+  "src": "sprites/silo.png"
+ },
+ "blimp": {
+  "w": 34,
+  "l": 96,
+  "h": 30,
+  "src": "sprites/blimp.png",
+  "emi": "sprites/blimp_e.png"
+ },
+ "blimp_x": {
+  "w": 34,
+  "l": 110,
+  "h": 30,
+  "src": "sprites/blimp_x.png",
+  "emi": "sprites/blimp_x_e.png"
+ }
+}

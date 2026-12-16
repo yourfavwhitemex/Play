@@ -1,0 +1,7 @@
+Music and sound effects (title, night, boom, bigboom, launch, lock, hit, deliver, drop, flare,
+boost, clear, dead, start, miss, life): HAP 8-Bit SFX & Music Pack V2 by Hunter Audio Production.
+Used here under the pack's license, which allows use inside games. These files are not licensed
+for reuse or redistribution on their own.
+
+rain, thunder, wind: Weather Elements Freebie, licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Credited on the game's title screen.

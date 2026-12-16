@@ -1,0 +1,31 @@
+# SILENT NIGHT '96
+
+Santa vs World War III. A MexGaming game.
+
+Start in your own town (the game asks for your location, or you tap your town from a list), then fly
+Santa's sleigh around the world, dropping presents down lit chimneys while you dodge missiles, flak,
+tanks, jets and war airships. Beat the sunrise. On Christmas Eve, Santa's Real Night unlocks.
+
+Play: https://play.victorianuestra.com/silent-night-96/
+
+## Controls
+
+| Action | Keyboard | Phone |
+| --- | --- | --- |
+| Steer | Left / Right or A / D | Drag on the left side |
+| Drop a present | Space | DROP |
+| Flare | F or Shift | FLARE |
+| Boost | Up or W | BOOST |
+| Cockpit / overhead view | C | CAM |
+| Pause | P or Esc | II (top left) |
+| Mute | M | Speaker (top right) |
+
+## Credits
+
+- Sprite stacks: [sprite-stacking](https://github.com/danielwh2/sprite-stacking) by Daniel White (MIT): models sculpted with its VoxelVolume, effects from its vfx.py.
+- Effects: [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, Patch; parts adapt Sprite Fusion's VFX by Hugo Duprez, MIT), bundled in `pixelfx.js` with its notice.
+- Lightning: bolt code ported from [Pixel Art Lightning Farm](https://github.com/iamtechartist/pixel-art-lightning-farm) (MIT).
+- Route sky: nebula technique ported from [PixelSpace](https://github.com/Deep-Fold/PixelSpace) (MIT).
+- Night lighting: the [LutLight2D](https://github.com/NullTale/LutLight2D) palette-lighting idea (technique only). Iris wipe after [Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader).
+- Sound: HAP 8-Bit SFX & Music Pack V2 (Hunter Audio Production) and Weather Elements Freebie (CC BY 4.0). See `audio/NOTICE.txt`.
+- Live weather: [Open-Meteo](https://open-meteo.com). Town names: BigDataCloud reverse geocoding. Land map for the globe: global-land-mask.

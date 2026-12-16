@@ -262,7 +262,51 @@ function cockFightClub() {
   };
 }
 
-const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub() };
+/* ───────── SILENT NIGHT '96: Santa's sleigh crossing a snowy town at night, searchlights and flak in the sky ───────── */
+function silentNight() {
+  const sky = still(() => {
+    for (let y = 0; y < 70; y++) rc(0, y, W, 1, y < 18 ? "#0b0a24" : y < 36 ? "#1d1f4a" : y < 54 ? "#2a2d55" : "#3a3f70");
+    for (let i = 0; i < 46; i++) rc((hash(i, 1) * W) | 0, (hash(i, 2) * 52) | 0, 1, 1, hash(i, 3) < 0.25 ? "#ffffff" : "#8ea6e0");
+  });
+  const town = still(() => {
+    for (let x = 0; x < W; x += 2) { const h = 22 + Math.round(Math.sin(x * 0.09) * 2 + Math.sin(x * 0.03) * 3); rc(x, H - h, 2, h, "#e4f4ff"); rc(x, H - h, 2, 1, "#bfe8ff"); }
+    for (const [x, w, h] of [[6, 18, 14], [30, 16, 18], [52, 20, 13], [78, 16, 17], [100, 20, 15]]) {
+      const y = H - 18 - h; rc(x, y, w, h, "#3a3f70");                                  // house
+      for (let r = 0; r < 6; r++) rc(x - 2 + r, y - r, w + 4 - r * 2, 1, r < 2 ? "#e4f4ff" : "#bfe8ff"); // snowy roof
+      rc(x + w - 6, y - 9, 3, 6, "#8a3a4a");                                            // chimney
+      rc(x + 3, y + 4, 3, 3, "#ffc83d"); rc(x + w - 6, y + 4, 3, 3, "#ffc83d");          // lit windows
+    }
+  });
+  return (t, v) => {
+    k.begin();
+    const S = { amb: `rgb(${mixN(60, 120, v)},${mixN(64, 124, v)},${mixN(110, 170, v)})`, lights: [[102, 16, 30 + 40 * v, "255,224,150", 0.2 + 0.5 * v]] };
+    lay(sky, S); lay(town, S, [[0, 1.2, 102, 16, 90, "255,230,170", 0.4 * v]]);
+    k.glow(102, 16, 6 + 10 * v, "255,224,150", 0.25 + 0.5 * v);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      k.ell(102, 16, 9, 9, "#ffe08a"); k.ell(106, 13, 8, 8, "#0b0a24");                 // crescent moon, unlit so it stays crisp
+      // two searchlights sweeping up from the town
+      for (const [x0, sp, ph] of [[22, 0.7, 0], [96, -0.55, 2]]) { const a = -Math.PI / 2 + Math.sin(t * sp + ph) * 0.6; for (let r = 4; r < 70; r += 1) { const x = Math.round(x0 + Math.cos(a) * r), y = Math.round(H - 30 + Math.sin(a) * r); if (y < 0) break; rc(x, y, 1, 1, r % 3 ? "#3a3f70" : "#8ea6e0"); } }
+      // flak bursting in the sky, more often when powered up
+      const f = (t * 1.6) | 0;
+      for (let i = 0; i < 1 + Math.round(2 * v); i++) { const h2 = hash(i, f), x = 10 + ((h2 * 108) | 0), y = 8 + ((hash(f, i) * 30) | 0), p = (t * 1.6) % 1; if (h2 < 0.6 && p < 0.35) { rc(x, y - 2, 1, 5, "#ffc83d"); rc(x - 2, y, 5, 1, "#ffc83d"); rc(x, y, 1, 1, "#ffffff"); if (p > 0.15) rc(x - 1, y - 1, 3, 3, "#ff7a3d"); } }
+      // the sleigh crossing the sky with three reindeer, Rudolph's nose blinking
+      const sx = ((t * (14 + 18 * v)) % (W + 60)) - 40, sy = 34 + Math.round(Math.sin(t * 2.4) * 2);
+      const gal = ((t * 8) | 0) % 2;
+      rc(sx, sy, 12, 5, "#c4502a"); rc(sx, sy - 2, 3, 2, "#c4502a"); rc(sx, sy + 5, 13, 1, "#ffc83d"); rc(sx + 12, sy + 3, 2, 2, "#ffc83d"); // sleigh + runner
+      k.ell(sx + 6, sy - 3, 2.5, 2.5, "#c4502a"); rc(sx + 5, sy - 7, 3, 2, "#c4502a"); rc(sx + 7, sy - 8, 1, 1, "#ffffff"); rc(sx + 6, sy - 2, 3, 2, "#ffffff"); // Santa
+      k.ell(sx + 2, sy - 2, 2, 2, "#7a4206");                                                // sack
+      for (const [dx, dy] of [[17, 0], [25, -1], [33, -2]]) { rc(sx + dx, sy + dy, 6, 3, "#8a5a2a"); rc(sx + dx + 5, sy + dy - 3, 2, 3, "#8a5a2a"); rc(sx + dx + 6, sy + dy - 5, 1, 2, "#f4d6a0"); rc(sx + dx + (gal ? 0 : 1), sy + dy + 3, 1, 2, "#3a1d02"); rc(sx + dx + (gal ? 5 : 4), sy + dy + 3, 1, 2, "#3a1d02"); }
+      rc(sx + 13, sy + 1, 4, 1, "#a8602e"); rc(sx + 23, sy, 2, 1, "#a8602e"); rc(sx + 31, sy - 1, 2, 1, "#a8602e");   // reins
+      if (((t * 3) | 0) % 2 || v > 0.5) rc(sx + 40, sy - 4, 2, 2, "#ff4f9a");                // Rudolph
+      // snowfall
+      for (let i = 0; i < 28; i++) { const x = ((hash(i, 7) * W + t * (4 + i % 3)) % W) | 0, y = ((hash(i, 9) * H + t * (10 + i % 4) * 2) % H) | 0; rc(x, y, 1, 1, "#e4f4ff"); }
+    });
+    return art;
+  };
+}
+
+const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
