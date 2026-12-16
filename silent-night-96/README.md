@@ -37,3 +37,8 @@ The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). T
 - **Climb / dive:** Up/Down (or W/S); on a phone, drag up or down on the left side. Fly low to slip under SAM radar, or high to rise above the searchlights. Flak is aimed at your height, so change altitude to dodge it, and go over or under the jets.
 - **Loop-the-loop:** Q (or E/L), or the LOOP button. It costs a bit of boost, you can't be hit while upside down, and any missile on your tail loses its lock (+100 per missile shaken).
 - **Boost** moved to B / X (or the BOOST button).
+
+### Animation pass
+- **Sakuga VFX** ([finktheartist/sakuga-vfx](https://github.com/finktheartist/sakuga-vfx), MIT): anime effects ported to the game in `sakuga_port.js`. They include impact rays, star novas, kira sparkles, speed lines, starbursts, corkscrew missile contrails and afterimages, plus the traced katakana sound words (ドン! ヒュン! ポン! ゴゴゴゴ…) in `sprites/sakuga_words.json`.
+- **Pixel Worlds** method ([finktheartist/pixel-worlds](https://github.com/finktheartist/pixel-worlds), MIT): the DROP, LOOP, BOOST and FLARE buttons have small living scenes driven by the game state.
+- **Universal Transition Shader** recipes ([cashew-olddew/Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader), CC0): star iris, diamond-grid sweep and clock wipe.
