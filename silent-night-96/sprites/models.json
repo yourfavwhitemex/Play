@@ -679,5 +679,137 @@
   "h": 30,
   "src": "sprites/blimp_x.png",
   "emi": "sprites/blimp_x_e.png"
+ },
+ "car_red": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_red.png",
+  "emi": "sprites/car_red_e.png"
+ },
+ "car_blue": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_blue.png",
+  "emi": "sprites/car_blue_e.png"
+ },
+ "car_white": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_white.png",
+  "emi": "sprites/car_white_e.png"
+ },
+ "car_black": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_black.png",
+  "emi": "sprites/car_black_e.png"
+ },
+ "car_silver": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_silver.png",
+  "emi": "sprites/car_silver_e.png"
+ },
+ "car_green": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/car_green.png",
+  "emi": "sprites/car_green_e.png"
+ },
+ "truck_tan": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/truck_tan.png",
+  "emi": "sprites/truck_tan_e.png"
+ },
+ "truck_red": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/truck_red.png",
+  "emi": "sprites/truck_red_e.png"
+ },
+ "van_white": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/van_white.png",
+  "emi": "sprites/van_white_e.png"
+ },
+ "taxi": {
+  "w": 9,
+  "l": 16,
+  "h": 9,
+  "src": "sprites/taxi.png",
+  "emi": "sprites/taxi_e.png"
+ },
+ "lamp": {
+  "w": 10,
+  "l": 12,
+  "h": 26,
+  "src": "sprites/lamp.png",
+  "emi": "sprites/lamp_e.png"
+ },
+ "bush": {
+  "w": 10,
+  "l": 10,
+  "h": 7,
+  "src": "sprites/bush.png"
+ },
+ "bush_snow": {
+  "w": 10,
+  "l": 10,
+  "h": 7,
+  "src": "sprites/bush_snow.png"
+ },
+ "bush_flower": {
+  "w": 10,
+  "l": 10,
+  "h": 7,
+  "src": "sprites/bush_flower.png"
+ },
+ "hedge": {
+  "w": 6,
+  "l": 40,
+  "h": 6,
+  "src": "sprites/hedge.png"
+ },
+ "hedge_snow": {
+  "w": 6,
+  "l": 40,
+  "h": 6,
+  "src": "sprites/hedge_snow.png"
+ },
+ "mailbox": {
+  "w": 5,
+  "l": 6,
+  "h": 8,
+  "src": "sprites/mailbox.png"
+ },
+ "hydrant": {
+  "w": 5,
+  "l": 5,
+  "h": 6,
+  "src": "sprites/hydrant.png"
+ },
+ "bin": {
+  "w": 6,
+  "l": 6,
+  "h": 7,
+  "src": "sprites/bin.png"
+ },
+ "vending": {
+  "w": 7,
+  "l": 5,
+  "h": 11,
+  "src": "sprites/vending.png",
+  "emi": "sprites/vending_e.png"
  }
 }
