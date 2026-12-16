@@ -32,3 +32,8 @@ Play: https://play.victorianuestra.com/silent-night-96/
 
 ### 32-bit pass
 The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). The Santa team and cockpit reindeer come from MexGaming's own 8-direction sprite pack (`sprites/santa_team*.png`, `sprites/deer_rear*.png`).
+
+### Altitude and loops
+- **Climb / dive:** Up/Down (or W/S); on a phone, drag up or down on the left side. Fly low to slip under SAM radar, or high to rise above the searchlights. Flak is aimed at your height, so change altitude to dodge it, and go over or under the jets.
+- **Loop-the-loop:** Q (or E/L), or the LOOP button. It costs a bit of boost, you can't be hit while upside down, and any missile on your tail loses its lock (+100 per missile shaken).
+- **Boost** moved to B / X (or the BOOST button).
