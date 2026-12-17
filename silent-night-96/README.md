@@ -1,6 +1,6 @@
 # SILENT NIGHT '96
 
-Santa vs World War III. A MexGaming game.
+A MexGaming game.
 
 Start in your own town (the game asks for your location, or you tap your town from a list), then fly
 Santa's sleigh around the world, dropping presents down lit chimneys while you dodge missiles, flak,

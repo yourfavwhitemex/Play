@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SILENT NIGHT '96</title>
-<meta name="description" content="Santa vs World War III. Deliver presents from your own town around the world before sunrise, in sprite-stacked late-'90s pixel art. A MexGaming game.">
+<meta name="description" content="Deliver presents from your own town around the world before sunrise, in sprite-stacked late-'90s pixel art. A MexGaming game.">
 <meta property="og:title" content="SILENT NIGHT '96">
-<meta property="og:description" content="Santa vs World War III. Start in your own town, dodge missiles, flak and jets, and beat the sunrise.">
+<meta property="og:description" content="Start in your own town, dodge missiles, flak and jets, and beat the sunrise.">
 <meta property="og:image" content="https://play.victorianuestra.com/silent-night-96/og-image.png">
 <meta property="og:url" content="https://play.victorianuestra.com/silent-night-96/">
 <meta name="twitter:card" content="summary_large_image">
@@ -25,7 +25,7 @@
 <script src="pixelfx.js"></script>
 <script src="sakuga_port.js"></script>
 <script>
-/* SILENT NIGHT '96 — Santa vs World War III
+/* SILENT NIGHT '96
    Fake-3D sprite stacks sculpted with the sprite-stacking skill (github.com/danielwh2/sprite-stacking, MIT, Daniel White):
    VoxelVolume models -> slice strips -> rotated, squashed (0.75), lifted 1px per slice, baked per angle, outlined once.
    Banded palette night lighting after the LutLight2D idea (github.com/NullTale/LutLight2D, rebuilt in canvas).
@@ -2273,7 +2273,6 @@ function drawMenu() {
     textC('SILENT', VW / 2, y0, '#ffffff', k + 1, '#7a1a24');
     textC("NIGHT '96", VW / 2, y0 + (k + 1) * 6 + 2, '#ff3a4a', k + 1, '#2a0a10');
     textC('A MEXGAMING GAME', VW / 2, y0 - 10, '#c89a3a');
-    textC('SANTA VS WORLD WAR III', VW / 2, y0 + (k + 1) * 12 + 8, '#ffd24a');
     const ev = eveInfo(); let ty = y0 + (k + 1) * 12 + 18;
     if (ev.isEve) {
       btns.eve = { x: Math.round(VW / 2 - 75), y: ty - 1, w: 150, h: 15 };
