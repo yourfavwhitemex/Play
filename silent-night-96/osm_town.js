@@ -1,0 +1,282 @@
+/* ---------------- Real streets: your own town from OpenStreetMap ----------------
+   Map data (c) OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright), fetched live from the Overpass API.
+   The map is rasterised onto a pixel grid (one land type per world pixel, no anti-aliasing), then painted in the
+   game's palette with curbs, roof outlines and drop walls. Houses become sprite-stacked homes with chimneys;
+   bigger buildings become flat roofs (or towers); parks, water, pools, lamps, parked and moving cars follow the
+   real map. If the data is thin or can't load, the generated town is used instead. */
+const OSM = { key: null, data: null, state: 'idle', lat: NaN, lon: NaN, on: false };
+const OSM_SC = 3; // world px per metre
+const OSM_EP = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OSM_DRIVE = { motorway: 30, trunk: 28, primary: 26, secondary: 24, tertiary: 22, motorway_link: 16, trunk_link: 16, primary_link: 16, secondary_link: 16, tertiary_link: 16, unclassified: 18, residential: 18, living_street: 16, road: 18, service: 9 };
+const OSM_MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'road']);
+const osmKey = (lat, lon) => lat.toFixed(3) + ',' + lon.toFixed(3);
+let OSMW = null; // label raster of the current real-streets world (null = generated town)
+const L_ = { BASE: 0, LAWN: 1, PARK: 2, WOOD: 3, FARM: 4, SCRUB: 5, SAND: 6, PAVED: 7, WATER: 8, POOL: 9, WALK: 10, ROAD: 11, LANE: 12, DRIVE: 13, ROOF_R: 14, ROOF_C: 15, ROOF_I: 16, ROOF_S: 17, WALL: 18, BRIDGE: 19, PITCH: 20, TRACK: 21, FOOT: 22, MWAY: 23, YARD: 24 };
+
+function osmFetch(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  const key = osmKey(lat, lon); if (OSM.key === key && OSM.state !== 'failed') return;
+  OSM.key = key; OSM.lat = lat; OSM.lon = lon; OSM.data = null; OSM.state = 'loading';
+  try { const c = JSON.parse(localStorage.getItem('sn96_osm') || 'null'); if (c && c.key === key && c.v === 2) { OSM.data = c.d; OSM.state = 'ready'; osmReady(); return; } } catch (e) {}
+  const half = WS / 2 / OSM_SC + 25, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
+  const bb = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(6)).join(',');
+  const q = `[out:json][timeout:25];(way["highway"](${bb});way["building"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"~"^(water|wood|scrub|sand|beach|grassland|heath|bare_rock)$"](${bb});way["amenity"~"^(parking|school)$"](${bb});way["waterway"~"^(river|canal|stream|drain|ditch)$"](${bb});node["natural"="tree"](${bb}););out geom qt;`;
+  (async () => {
+    for (const ep of OSM_EP) {
+      try {
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 22000);
+        const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+        clearTimeout(tm); if (!r.ok) continue;
+        const j = await r.json(); if (OSM.key !== key) return;
+        OSM.data = osmCompact(j, lat, lon); OSM.state = 'ready';
+        try { localStorage.setItem('sn96_osm', JSON.stringify({ v: 2, key, d: OSM.data })); } catch (e) {}
+        osmReady(); return;
+      } catch (e) {}
+    }
+    if (OSM.key === key) OSM.state = 'failed';
+  })();
+}
+// project to world px and keep only what the builder needs
+function osmCompact(j, lat0, lon0) {
+  const mLat = 110540 * OSM_SC, mLon = 111320 * Math.cos(lat0 * Math.PI / 180) * OSM_SC;
+  const P2 = g => { const a = []; for (const p of g) if (p) a.push(Math.round(WS / 2 + (p.lon - lon0) * mLon), Math.round(WS / 2 - (p.lat - lat0) * mLat)); return a; };
+  const d = { roads: [], bldg: [], areas: [], lines: [], trees: [] };
+  for (const e of j.elements || []) {
+    const t = e.tags || {};
+    if (e.type === 'node') { if (t.natural === 'tree') d.trees.push(P2([e])); continue; }
+    if (!e.geometry || e.geometry.length < 2) continue;
+    const p = P2(e.geometry), closed = e.geometry.length > 3 && e.geometry[0] && e.geometry[e.geometry.length - 1] && e.geometry[0].lat === e.geometry[e.geometry.length - 1].lat && e.geometry[0].lon === e.geometry[e.geometry.length - 1].lon;
+    if (t.building && closed && t.building !== 'roof') { d.bldg.push([t.building, +t['building:levels'] || 0, p]); continue; }
+    if (t.highway) {
+      if (t.tunnel && t.tunnel !== 'no') continue; if (+t.layer < 0) continue;
+      if (t.area === 'yes' && closed) { d.areas.push(['paved', p]); continue; }
+      d.roads.push([t.highway, (t.bridge && t.bridge !== 'no' ? 1 : 0) | (t.oneway === 'yes' ? 2 : 0) | (t.service ? 4 : 0), p]); continue;
+    }
+    if (t.waterway) { d.lines.push([t.waterway === 'river' ? 30 : t.waterway === 'canal' ? 20 : 8, p]); continue; }
+    if (!closed) continue;
+    const cat = t.leisure === 'swimming_pool' ? 'pool' : t.leisure === 'pitch' ? 'pitch'
+      : (t.natural === 'water' || t.landuse === 'reservoir' || t.landuse === 'basin') ? 'water'
+      : /^(park|garden|playground|recreation_ground|golf_course|dog_park|common|nature_reserve)$/.test(t.leisure || '') || /^(grass|recreation_ground|village_green|meadow|cemetery|allotments)$/.test(t.landuse || '') ? 'park'
+      : t.natural === 'wood' || /^(forest|orchard)$/.test(t.landuse || '') ? 'wood'
+      : /^(farmland|farmyard|vineyard|greenhouse_horticulture)$/.test(t.landuse || '') ? 'farm'
+      : /^(scrub|heath|grassland)$/.test(t.natural || '') ? 'scrub'
+      : /^(sand|beach|bare_rock)$/.test(t.natural || '') || t.landuse === 'quarry' ? 'sand'
+      : t.amenity === 'parking' || /^(commercial|retail|industrial|railway|construction|garages)$/.test(t.landuse || '') ? 'paved'
+      : t.amenity === 'school' ? 'school' : t.landuse === 'residential' ? 'resid' : null;
+    if (cat) d.areas.push([cat, p]);
+  }
+  return d;
+}
+function osmUsable(d) {
+  if (!d) return false;
+  const homes = d.bldg.filter(b => osmHouseish(b[0]) && osmArea(b[2]) / (OSM_SC * OSM_SC) < 400).length;
+  return d.roads.length >= 6 && (homes >= 12 || d.bldg.length >= 25);
+}
+function osmReady() { if (typeof MODELS === 'undefined' || !MODELS) return; if (typeof S !== 'undefined' && (S.mode === 'title' || S.mode === 'splash') && typeof R !== 'undefined' && R === HOME) { buildWorld(HOME); if (typeof bakeClear === 'function') bakeClear(); } }
+const osmHouseish = t => /^(house|detached|residential|semidetached_house|bungalow|terrace|farm|cabin|yes|static_caravan)$/.test(t);
+function osmArea(p) { let a = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(a) / 2; }
+function osmCentroid(p) { let x = 0, y = 0, n = p.length / 2 - 1; for (let i = 0; i < n * 2; i += 2) { x += p[i]; y += p[i + 1]; } return [x / n, y / n]; }
+function osmAxis(p) { let best = 0, ang = 0; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], L = dx * dx + dy * dy; if (L > best) { best = L; ang = Math.atan2(dy, dx); } } return ang; }
+function osmInPoly(p, x, y) { let c = false; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) { const yi = p[i + 1], yj = p[j + 1]; if ((yi > y) !== (yj > y) && x < (p[j] - p[i]) * (y - yi) / (yj - yi) + p[i]) c = !c; } return c; }
+
+// ---- raster helpers (label grid, no anti-aliasing) ----
+function osmFillPoly(Lb, p, v, only) { // even-odd scanline fill; `only` = set of labels it may overwrite
+  let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < p.length; i += 2) { y0 = Math.min(y0, p[i]); y1 = Math.max(y1, p[i]); }
+  y0 = Math.max(0, Math.ceil(y0)); y1 = Math.min(WS - 1, Math.floor(y1)); const xs = [];
+  for (let y = y0; y <= y1; y++) {
+    xs.length = 0; const yc = y + 0.5;
+    for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) { const ya = p[j + 1], yb = p[i + 1]; if ((ya > yc) !== (yb > yc)) xs.push(p[j] + (yc - ya) / (yb - ya) * (p[i] - p[j])); }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) { const a = Math.max(0, Math.round(xs[k])), b = Math.min(WS - 1, Math.round(xs[k + 1]) - 1), row = y * WS; for (let x = a; x <= b; x++) if (!only || only.has(Lb[row + x])) Lb[row + x] = v; }
+  }
+}
+function osmDisc(Lb, cx, cy, r, v, only) { const r2 = r * r; for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(WS - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(WS - 1, Math.ceil(cx + r)); x++) { const dx = x + 0.5 - cx, dy = y + 0.5 - cy; if (dx * dx + dy * dy <= r2 && (!only || only.has(Lb[y * WS + x]))) Lb[y * WS + x] = v; } }
+function osmLine(Lb, p, w, v, only, caps = true) { // thick polyline = quads + round joints
+  const h = w / 2;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * h, ny = dx / L * h;
+    if (Math.max(x0, x1) < -w || Math.min(x0, x1) > WS + w || Math.max(y0, y1) < -w || Math.min(y0, y1) > WS + w) continue;
+    osmFillPoly(Lb, [x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, x0 + nx, y0 + ny], v, only);
+    if (caps || i > 0) osmDisc(Lb, x0, y0, h, v, only);
+  }
+  if (caps && p.length >= 2) osmDisc(Lb, p[p.length - 2], p[p.length - 1], h, v, only);
+}
+function osmWalk(p, step, fn) { // call fn(x, y, dirx, diry) every `step` px along a polyline
+  let carry = step / 2;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const x0 = p[i], y0 = p[i + 1], dx = p[i + 2] - x0, dy = p[i + 3] - y0, L = Math.hypot(dx, dy); if (L < 0.01) continue;
+    for (let s = carry; s < L; s += step) fn(x0 + dx * s / L, y0 + dy * s / L, dx / L, dy / L);
+    carry = (carry - L) % step; if (carry < 0) carry += step;
+  }
+}
+const osmLbl = (x, y) => (x < 0 || y < 0 || x >= WS || y >= WS) ? -1 : OSMW[(y | 0) * WS + (x | 0)];
+function osmWaterAt(x, y) { const v = osmLbl(x, y); return v === L_.WATER; }
+function osmPathInfo(p) { const cum = [0]; for (let i = 0; i + 3 < p.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1])); return { p, cum, L: cum[cum.length - 1] }; }
+function osmAlong(pi, s) { // position + heading at distance s along a path
+  s = Math.max(0, Math.min(pi.L, s)); let k = 1; while (k < pi.cum.length - 1 && pi.cum[k] < s) k++;
+  const a = pi.cum[k - 1], b = pi.cum[k], t = b > a ? (s - a) / (b - a) : 0, i = (k - 1) * 2, p = pi.p;
+  const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1]; return [p[i] + dx * t, p[i + 1] + dy * t, Math.atan2(dy, dx)];
+}
+let OSM_ROADS = [], OSM_ROADPTS = [];
+
+function buildWorldOSM(reg, d) {
+  R = reg; seed = 1996 + [...(reg.name || 'HOME')].reduce((a, ch) => a + ch.charCodeAt(0), 0) * 7;
+  gDirty = true; gData = null;
+  K = KITS[R.kit] || {}; waterSet = new Set(); bridges = []; cars = []; train = null; tumbles = [];
+  statics = []; houses = []; searchlights = []; OSM_ROADS = []; OSM_ROADPTS = [];
+  const Lb = new Uint8Array(WS * WS); OSMW = Lb;
+  const snowyLand = R.ground[0][2] > 220 && R.ground[0][0] > 180, deserty = R.ground[0][0] > 180 && R.ground[0][2] < 170;
+  // ---- land ----
+  const order = ['resid', 'scrub', 'sand', 'farm', 'park', 'wood', 'school', 'paved', 'pitch', 'water', 'pool'];
+  const LV = { resid: L_.LAWN, scrub: L_.SCRUB, sand: L_.SAND, farm: L_.FARM, park: L_.PARK, wood: L_.WOOD, school: L_.PAVED, paved: L_.PAVED, pitch: L_.PITCH, water: L_.WATER, pool: L_.POOL };
+  for (const cat of order) for (const [c, p] of d.areas) if (c === cat) osmFillPoly(Lb, p, LV[cat]);
+  for (const [w, p] of d.lines) osmLine(Lb, p, w, L_.WATER);
+  // ---- roads: sidewalks, then asphalt, then lane marks; bridges last ----
+  const walkable = new Set([L_.BASE, L_.LAWN, L_.SCRUB, L_.SAND, L_.PARK, L_.WOOD, L_.FARM, L_.PAVED, L_.YARD]);
+  const rank = t => (OSM_DRIVE[t] || 4);
+  const roads = d.roads.slice().sort((a, b) => rank(a[0]) - rank(b[0]));
+  for (const [t, f, p] of roads) {
+    const w = OSM_DRIVE[t];
+    if (w && OSM_MAJOR.has(t) && t !== 'motorway' && !(f & 1)) osmLine(Lb, p, w + 10, L_.WALK, walkable);
+    if (/^(footway|path|cycleway|steps|pedestrian|bridleway)$/.test(t) && !(f & 1)) osmLine(Lb, p, t === 'pedestrian' ? 10 : 3, L_.FOOT, walkable);
+    if (t === 'track') osmLine(Lb, p, 7, L_.TRACK, walkable);
+  }
+  for (const [t, f, p] of roads) {
+    const w = OSM_DRIVE[t]; if (!w || (f & 1)) continue;
+    osmLine(Lb, p, w, t === 'motorway' || t === 'trunk' ? L_.MWAY : L_.ROAD);
+    if (t !== 'service') { const pi = osmPathInfo(p); OSM_ROADS.push({ t, w, one: !!(f & 2), pi }); osmWalk(p, 24, (x, y) => { if (x > 20 && y > 20 && x < WS - 20 && y < WS - 20) OSM_ROADPTS.push([x, y]); }); }
+  }
+  for (const [t, f, p] of roads) { // dashed centre lines on bigger roads
+    const w = OSM_DRIVE[t]; if (!w || w < 22 || (f & 1) || (f & 2)) continue;
+    let k = 0; osmWalk(p, 4, (x, y) => { if ((k++ % 4) < 2) { const xi = x | 0, yi = y | 0; for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (osmLbl(xi + ox, yi + oy) === L_.ROAD || osmLbl(xi + ox, yi + oy) === L_.MWAY) Lb[(yi + oy) * WS + xi + ox] = L_.LANE; } });
+  }
+  for (const [t, f, p] of roads) { const w = OSM_DRIVE[t]; if (!w || !(f & 1)) continue; osmLine(Lb, p, w + 4, L_.BRIDGE); osmLine(Lb, p, w, L_.ROAD); OSM_ROADS.push({ t, w, one: !!(f & 2), pi: osmPathInfo(p) }); }
+  // ---- buildings ----
+  const models = [], rooftops = [];
+  for (const [bt, lv, p] of d.bldg) {
+    const aM = osmArea(p) / (OSM_SC * OSM_SC), [cx, cy] = osmCentroid(p);
+    if (cx < -40 || cy < -40 || cx > WS + 40 || cy > WS + 40) continue;
+    if (osmHouseish(bt) && aM >= 45 && aM < 400 && bt !== 'yes' || (bt === 'yes' && aM >= 60 && aM < 260)) { models.push({ kind: 'house', p, cx, cy, aM }); continue; }
+    if (aM < 30) continue;
+    if ((bt === 'apartments' || bt === 'residential') && aM < 1400) { models.push({ kind: 'apt', p, cx, cy, aM }); osmFillPoly(Lb, p, L_.PAVED); continue; }
+    if (lv >= 8 && aM < 3000) { models.push({ kind: 'tall', p, cx, cy, aM }); osmFillPoly(Lb, p, L_.PAVED); continue; }
+    const roof = /^(commercial|retail|office|supermarket|hotel|kiosk)$/.test(bt) ? L_.ROOF_C : /^(industrial|warehouse|garage|garages|shed|hangar|manufacture|storage_tank)$/.test(bt) ? L_.ROOF_I
+      : /^(school|church|public|civic|university|hospital|college|kindergarten|government|train_station|cathedral|chapel|mosque|temple)$/.test(bt) ? L_.ROOF_S : (osmHouseish(bt) && aM < 700) ? L_.ROOF_R : L_.ROOF_C;
+    const off = Math.min(9, 2 + (lv || (aM > 1500 ? 3 : 2)) * 1.4);
+    osmFillPoly(Lb, p.map((v, i) => i % 2 ? v + off : v + off * 0.4), L_.WALL, new Set([L_.BASE, L_.LAWN, L_.PAVED, L_.SCRUB, L_.SAND, L_.PARK, L_.WALK, L_.FOOT, L_.YARD]));
+    osmFillPoly(Lb, p, roof); rooftops.push({ p, cx, cy, aM, roof });
+  }
+  // ---- paint the label grid ----
+  const id = gctx.createImageData(WS, WS), px = id.data;
+  const [g0, g1, g2] = R.ground;
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const T = c => c.map(hex);
+  const WCOL = T(['#2a4a7a', '#3c64a0', '#1e3a66']);
+  const PAL = [];
+  PAL[L_.BASE] = [g0, g1, g2];
+  PAL[L_.LAWN] = snowyLand ? T(['#dfe7f4', '#c9d5ea', '#b8c8a8']) : deserty ? T(['#c8b088', '#b49a74', '#a08a6a']) : T(['#5a8a46', '#4e7a3e', '#6a9a52']);
+  PAL[L_.YARD] = PAL[L_.LAWN];
+  PAL[L_.PARK] = snowyLand ? T(['#e4ecf8', '#ccd8ec', '#b4c4a4']) : T(['#4e8a40', '#447a38', '#5e9a4a']);
+  PAL[L_.WOOD] = snowyLand ? T(['#c8d4e4', '#3e5a44', '#e8eef8']) : T(['#3a6232', '#30562a', '#46703c']);
+  PAL[L_.FARM] = snowyLand ? T(['#c8d2e6', '#a8b4cc', '#d8e0f0']) : T(['#7a6a4a', '#5e5038', '#8a7a58']);
+  PAL[L_.SCRUB] = [g0.map((v, i) => v - [14, 6, 14][i]), g1.map((v, i) => v - [10, 2, 12][i]), [110, 126, 82]];
+  PAL[L_.SAND] = T(['#d8c49a', '#c8b488', '#e6d4aa']);
+  PAL[L_.PAVED] = T(['#5e6068', '#585a62', '#686a72']);
+  PAL[L_.WATER] = WCOL; PAL[L_.POOL] = T([R.pond[0], R.pond[1], R.pond[1]]);
+  const SWC = snowyLand ? ['#c8d0e2', '#aab4cc'] : deserty ? ['#dcd4c4', '#c4bcac'] : ['#a4a6b2', '#8a8c9a'];
+  PAL[L_.WALK] = T([SWC[0], SWC[1], SWC[0]]); PAL[L_.FOOT] = T([SWC[0], SWC[1], SWC[0]]);
+  PAL[L_.ROAD] = T([R.road, R.road, '#4a4e5c']); PAL[L_.MWAY] = T(['#34363f', '#30323a', '#3a3c46']);
+  PAL[L_.LANE] = T([R.lane, R.lane, R.lane]); PAL[L_.DRIVE] = T([R.drive, R.drive, R.drive]);
+  PAL[L_.ROOF_R] = T(['#a85a48', '#9a4e3e', '#b4664e']); PAL[L_.ROOF_C] = T(['#8a8e98', '#7e828c', '#969aa4']);
+  PAL[L_.ROOF_I] = T(['#9a968a', '#8a867a', '#a6a296']); PAL[L_.ROOF_S] = T(['#b8a888', '#a89878', '#c4b494']);
+  PAL[L_.WALL] = T(['#2e2a36', '#2e2a36', '#36323e']); PAL[L_.BRIDGE] = T(['#9a9cac', '#8a8c9c', '#9a9cac']);
+  PAL[L_.PITCH] = T(['#4a8a3e', '#44803a', '#4a8a3e']); PAL[L_.TRACK] = T(['#8a7458', '#7a6448', '#9a8468']);
+  const roofish = v => v >= L_.ROOF_R && v <= L_.ROOF_S, roady = v => v === L_.ROAD || v === L_.MWAY || v === L_.LANE;
+  const s = rnd; // deterministic noise per town
+  for (let y = 0; y < WS; y++) for (let x = 0; x < WS; x++) {
+    const i = y * WS + x, v = Lb[i], pal = PAL[v] || PAL[0], n = s();
+    let c = n < 0.08 ? pal[1] : n > 0.97 ? pal[2] : pal[0];
+    const up = y > 0 ? Lb[i - WS] : v, dn = y < WS - 1 ? Lb[i + WS] : v, lf = x > 0 ? Lb[i - 1] : v, rt = x < WS - 1 ? Lb[i + 1] : v;
+    if (roofish(v)) { if (up !== v || dn !== v || lf !== v || rt !== v) c = [42, 38, 48]; else if (v === L_.ROOF_R && y % 3 === 0) c = pal[1]; else if (v === L_.ROOF_C && (x * 7 + y * 13) % 97 === 0) c = [70, 72, 80]; }
+    else if (roady(v) && v !== L_.LANE) { if (up === L_.WALK || dn === L_.WALK || lf === L_.WALK || rt === L_.WALK) c = [90, 92, 104]; }
+    else if (v === L_.WALK) { if (x % 8 === 0 || y % 8 === 0) c = pal[1]; }
+    else if (v === L_.POOL) { if (up !== v || dn !== v || lf !== v || rt !== v) c = [232, 224, 200]; else if (n < 0.02) c = [200, 240, 255]; }
+    else if (v === L_.PITCH) { if (up !== v || dn !== v || lf !== v || rt !== v) c = [230, 232, 236]; }
+    else if (v === L_.WATER) { if ((up !== v && up !== L_.BRIDGE) || (dn !== v && dn !== L_.BRIDGE) || (lf !== v && lf !== L_.BRIDGE) || (rt !== v && rt !== L_.BRIDGE)) c = hex(K.shore ? K.shore[0] : '#9a9488'); else if (n < 0.04) c = pal[1].map(q => q + 20); }
+    else if (v === L_.FARM) { if (y % 5 < 2) c = pal[1]; }
+    else if (v === L_.PAVED) { if ((x + y) % 23 === 0 && n < 0.5) c = [76, 78, 88]; }
+    const o = i * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+  }
+  gctx.putImageData(id, 0, 0);
+  // ---- things that stand up ----
+  const free = (x, y, r = 3) => { for (const [ox, oy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const v = osmLbl(x + ox, y + oy); if (v < 0 || !(v === L_.BASE || v === L_.LAWN || v === L_.PARK || v === L_.WOOD || v === L_.SCRUB || v === L_.SAND || v === L_.YARD || v === L_.FARM)) return false; } return true; };
+  const tree = () => R.trees[rnd() * R.trees.length | 0];
+  const grid = new Map(), gk = (x, y) => (x >> 5) + ',' + (y >> 5);
+  for (const q of OSM_ROADPTS) { const k = gk(q[0], q[1]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }
+  const nearRoad = (x, y, maxR = 120) => { let best = null, bd = maxR * maxR; for (let gy = (y >> 5) - 4; gy <= (y >> 5) + 4; gy++) for (let gx = (x >> 5) - 4; gx <= (x >> 5) + 4; gx++) for (const q of grid.get(gx + ',' + gy) || []) { const dd = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (dd < bd) { bd = dd; best = q; } } return best; };
+  const put = (kind, x, y, h, r, extra) => { const o = Object.assign({ kind, x, y, h, r }, extra || {}); statics.push(o); return o; };
+  const bushK = snowyLand ? 'bush_snow' : deserty ? 'shrub' : 'bush';
+  for (const m of models) {
+    const nr = nearRoad(m.cx, m.cy), hd = nr ? Math.atan2(nr[1] - m.cy, nr[0] - m.cx) : osmAxis(m.p);
+    if (m.kind === 'house') {
+      const o = put(R.houses[rnd() * R.houses.length | 0], m.cx, m.cy, hd, 18, { house: true }); houses.push(o);
+      if (nr) { // a driveway out to the street, a mailbox, a car, some bushes
+        const dx = Math.cos(hd), dy = Math.sin(hd), sx = -dy * 9, sy = dx * 9, Ld = Math.hypot(nr[0] - m.cx, nr[1] - m.cy);
+        if (Ld < 75) { const dw = []; for (let t = 12; t < Ld - 4; t += 1) dw.push(m.cx + sx + dx * t, m.cy + sy + dy * t); if (dw.length > 3) { gctx.fillStyle = R.drive; for (let k = 0; k < dw.length; k += 2) gctx.fillRect(dw[k] - 3 | 0, dw[k + 1] - 3 | 0, 7, 7); } if (rnd() < 0.45) put(carKind(), m.cx + sx + dx * 26, m.cy + sy + dy * 26, hd + Math.PI, 7, { prop: true }); put('mailbox', m.cx + sx * 1.8 + dx * (Ld - 12), m.cy + sy * 1.8 + dy * (Ld - 12), hd, 2, { prop: true }); }
+        for (const b of [-1, 1]) if (rnd() < 0.8) { const bx = m.cx + dx * 17 + (-dy) * b * 8, by = m.cy + dy * 17 + dx * b * 8; if (free(bx, by, 1)) put(bushK, bx, by, rnd() * TAU, 4, { prop: true }); }
+        for (let k = 0; k < 2; k++) { const a = hd + Math.PI + rr(-1.2, 1.2), tx = m.cx + Math.cos(a) * rr(26, 40), ty = m.cy + Math.sin(a) * rr(26, 40); if (free(tx, ty, 4)) put(tree(), tx, ty, rnd() * TAU, 7); }
+      }
+    } else if (m.kind === 'apt') put(R.tall || 'apartment', m.cx, m.cy, (Math.round(osmAxis(m.p) / H) * H), 22);
+    else put(R.talls ? R.talls[rnd() * R.talls.length | 0] : (R.tall || 'apartment'), m.cx, m.cy, Math.round(osmAxis(m.p) / H) * H, 22);
+  }
+  for (const r of rooftops.filter(r => r.aM > 700).sort(() => rnd() - 0.5).slice(0, 3)) searchlights.push({ x: r.cx, y: r.cy, a: rnd() * TAU, sp: rr(0.4, 0.8) * (rnd() < .5 ? -1 : 1), ph: rnd() * 10 });
+  for (const t of d.trees) if (free(t[0], t[1], 2)) put(tree(), t[0], t[1], rnd() * TAU, 7);
+  for (const [c, p] of d.areas) { // trees in parks and woods
+    if (c !== 'park' && c !== 'wood') continue;
+    const a = osmArea(p), n = Math.min(c === 'wood' ? 60 : 24, Math.round(a / (c === 'wood' ? 700 : 2400)));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+    for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) { const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); if (osmInPoly(p, x, y) && free(x, y, 5)) { put(tree(), x, y, rnd() * TAU, 7); k++; } }
+  }
+  for (let k = 0; k < 140; k++) { const x = rnd() * WS, y = rnd() * WS, v = osmLbl(x, y); if ((v === L_.LAWN || v === L_.BASE || v === L_.SCRUB) && free(x, y, 6) && statics.every(o => !o.house || Math.hypot(o.x - x, o.y - y) > 24)) put(R.extra && rnd() < 0.1 ? R.extra : tree(), x, y, rnd() * TAU, 7); }
+  // street furniture along the real roads
+  for (const rd of OSM_ROADS) {
+    if (!OSM_MAJOR.has(rd.t)) continue;
+    let side = 1;
+    osmWalk(rd.pi.p, 96, (x, y, dx, dy) => {
+      side = -side; const off = rd.w / 2 + 4, lx = x - dy * off * side, ly = y + dx * off * side;
+      if (lx < 4 || ly < 4 || lx > WS - 4 || ly > WS - 4) return;
+      const v = osmLbl(lx, ly); if (v === L_.WATER || roofish(v) || roady(v)) return;
+      put('lamp', lx, ly, Math.atan2(y - ly, x - lx), 3, { prop: true, lamp: true });
+      if (rnd() < 0.2) put('hydrant', lx + dx * 8, ly + dy * 8, 0, 2, { prop: true });
+    });
+    if (rd.t === 'residential' || rd.t === 'unclassified' || rd.t === 'living_street') osmWalk(rd.pi.p, 34, (x, y, dx, dy) => {
+      if (rnd() > 0.22) return; const sd = rnd() < 0.5 ? 1 : -1, off = rd.w / 2 - 4, cx2 = x - dy * off * sd, cy2 = y + dx * off * sd;
+      if (osmLbl(cx2, cy2) !== L_.ROAD || cx2 < 8 || cy2 < 8 || cx2 > WS - 8 || cy2 > WS - 8) return;
+      put(carKind(), cx2, cy2, Math.atan2(dy, dx) + (sd > 0 ? Math.PI : 0), 6, { prop: true, parked: true });
+    });
+  }
+  // a couple of burnt-out wrecks on the streets (it's still a war night)
+  for (let k = 0; k < 4 && OSM_ROADPTS.length; k++) { const q = OSM_ROADPTS[rnd() * OSM_ROADPTS.length | 0]; if (Math.hypot(q[0] - WS / 2, q[1] - WS / 2) > 200) { put('wreck', q[0], q[1], rnd() * TAU, 12, { fire: rnd() < 0.5 }); scorch(q[0], q[1], rr(8, 14), true); } }
+  // outskirts beyond the map, same as the generated town
+  for (let i = 0; i < 420; i++) { const x = rr(-420, WS + 420), y = rr(-420, WS + 420); if (x > -20 && x < WS + 20 && y > -20 && y < WS + 20) continue; statics.push({ kind: tree(), x, y, h: rnd() * TAU, r: 7 }); }
+  // traffic on the real roads (right-hand lanes; wraps at the ends)
+  const drivable = OSM_ROADS.filter(r => OSM_MAJOR.has(r.t) && r.pi.L > 180);
+  const busy = drivable.filter(r => r.w >= 22), pool = busy.length >= 3 ? busy.concat(drivable) : drivable;
+  for (let i = 0; i < (K.cars || 4) * 3 && pool.length; i++) { const rd = pool[rnd() * pool.length | 0], dir = rd.one ? 1 : (rnd() < 0.5 ? 1 : -1); cars.push({ path: rd.pi, p: rnd() * rd.pi.L, dir, sp: rr(28, 48) + (rd.w >= 26 ? 20 : 0), kind: carKind(), off: rd.one ? 0 : rd.w / 4 }); }
+  // the world-edge patterns
+  { const t = document.createElement('canvas'); t.width = t.height = 64; const tg = t.getContext('2d'); const td = tg.createImageData(64, 64);
+    for (let i = 0; i < 64 * 64; i++) { const n = rnd(); const c = n < 0.08 ? g1 : n > 0.97 ? g2 : g0; td.data.set([c[0], c[1], c[2], 255], i * 4); }
+    tg.putImageData(td, 0, 0); snowPat = ctx.createPattern(t, 'repeat');
+    const w = document.createElement('canvas'); w.width = w.height = 64; const wg = w.getContext('2d'); wg.fillStyle = '#2a4a7a'; wg.fillRect(0, 0, 64, 64); seaPat = ctx.createPattern(w, 'repeat'); }
+  for (const h of houses) { const m = MODELS[h.kind], a = h.h - Math.PI / 2, [lx, ly] = m.chim; h.cx = h.x + lx * Math.cos(a) - ly * Math.sin(a); h.cy = h.y + lx * Math.sin(a) + ly * Math.cos(a); }
+  OSM.on = true;
+}
+// cars and tanks that follow a path (real roads)
+function osmCarStep(c, dt) {
+  c.p += c.dir * c.sp * dt; const L = c.path.L;
+  if (c.p > L) c.p -= L; if (c.p < 0) c.p += L;
+  const [x, y, a] = osmAlong(c.path, c.p), h = c.dir > 0 ? a : a + Math.PI, ox = -Math.sin(h) * c.off, oy = Math.cos(h) * c.off;
+  c.x = x + ox; c.y = y + oy; c.h = h;
+}
+// test hook: feed an Overpass response directly (used by the offline test harness)
+window.__osmInject = (j, lat, lon) => { OSM.key = osmKey(lat, lon); OSM.lat = lat; OSM.lon = lon; OSM.data = osmCompact(j, lat, lon); OSM.state = 'ready'; return { roads: OSM.data.roads.length, bldg: OSM.data.bldg.length, usable: osmUsable(OSM.data) }; };

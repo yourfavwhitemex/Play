@@ -42,3 +42,8 @@ The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). T
 - **Sakuga VFX** ([finktheartist/sakuga-vfx](https://github.com/finktheartist/sakuga-vfx), MIT): anime effects ported to the game in `sakuga_port.js`. They include impact rays, star novas, kira sparkles, speed lines, starbursts, corkscrew missile contrails and afterimages, plus the traced katakana sound words (ドン! ヒュン! ポン! ゴゴゴゴ…) in `sprites/sakuga_words.json`.
 - **Pixel Worlds** method ([finktheartist/pixel-worlds](https://github.com/finktheartist/pixel-worlds), MIT): the DROP, LOOP, BOOST and FLARE buttons have small living scenes driven by the game state.
 - **Universal Transition Shader** recipes ([cashew-olddew/Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader), CC0): star iris, diamond-grid sweep and clock wipe.
+
+### Real streets
+Your home night is built from your real neighborhood: roads, sidewalks, house footprints (which become 3D-stacked homes with chimneys), bigger buildings, parks, water, pools and paths. The data comes live from the Overpass API and is drawn in the game's pixel style by `osm_town.js`; tanks patrol and cars drive the real roads. If an area has too little map data, or the map can't load, the classic generated town is used instead.
+
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL).

@@ -24,6 +24,7 @@
 <canvas id="c"></canvas>
 <script src="pixelfx.js"></script>
 <script src="sakuga_port.js"></script>
+<script src="osm_town.js"></script>
 <script>
 /* SILENT NIGHT '96
    Fake-3D sprite stacks sculpted with the sprite-stacking skill (github.com/danielwh2/sprite-stacking, MIT, Daniel White):
@@ -31,6 +32,7 @@
    Banded palette night lighting after the LutLight2D idea (github.com/NullTale/LutLight2D, rebuilt in canvas).
    Iris, star, diamond-grid and clock wipes after Universal-Transition-Shader (github.com/cashew-olddew/Universal-Transition-Shader, idea ported).
    Anime effects + katakana sound words: Sakuga VFX (github.com/finktheartist/sakuga-vfx, MIT) -> sakuga_port.js.
+   Real streets: map data (c) OpenStreetMap contributors (ODbL), via the Overpass API -> osm_town.js.
    Living-scene buttons made the Pixel Worlds way (github.com/finktheartist/pixel-worlds, MIT).
    Sound + music: HAP 8-Bit SFX & Music Pack V2 (Hunter Audio Production), used in-game only. */
 'use strict';
@@ -342,7 +344,7 @@ function setHomeCoords(lat, lon, city) {
   HOME.lat = lat; HOME.lon = lon; HOME.cont = contOf(lat, lon); HOME.tz = '';
   if (city) HOME.city = city;
   PICK.lat = lat; PICK.lon = lon; if (city) PICK.city = city; savePick();
-  delete LIVE.HOME; fetchLive(HOME); refreshHome();
+  delete LIVE.HOME; fetchLive(HOME); osmFetch(lat, lon); refreshHome();
 }
 const cleanName = t => String(t || '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').trim().slice(0, 18);
 function askLocation() {
@@ -493,6 +495,7 @@ const isW = (bx, by) => {
   return waterSet.has(bx + ',' + by);
 };
 function waterAt(x, y) {
+  if (OSMW) return osmWaterAt(x, y);
   for (const b of bridges) if (x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]) return false;
   if (K.out === 'east' && x > WS - ROAD / 2) return true;
   const kx = Math.round(x / BS), ky = Math.round(y / BS), onV = Math.abs(x - kx * BS) < ROAD / 2 + 2, onH = Math.abs(y - ky * BS) < ROAD / 2 + 2;
@@ -503,6 +506,8 @@ function waterAt(x, y) {
   return isW(bx, by);
 }
 function buildWorld(reg) {
+  OSMW = null; OSM.on = false;
+  if (reg.home && OSM.state === 'ready' && OSM.key === osmKey(HOME.lat, HOME.lon) && osmUsable(OSM.data)) { buildWorldOSM(reg, OSM.data); return; }
   R = reg; seed = 1996 + [...reg.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) * 7;
   gDirty = true; gData = null;
   K = KITS[R.kit] || {}; waterSet = new Set((K.water || []).map(c => c[0] + ',' + c[1])); bridges = []; cars = []; train = null; tumbles = [];
@@ -710,8 +715,10 @@ function buildWorld(reg) {
 }
 function updateTraffic(dt) {
   for (const c of cars) {
+    if (c.path) { osmCarStep(c, dt); c.hidden = false; continue; }
     c.p += c.dir * c.sp * dt; if (c.p > WS + 20) c.p = -20; if (c.p < -20) c.p = WS + 20;
     const x = c.ax === 'x' ? c.p : c.c, y = c.ax === 'x' ? c.c : c.p; c.hidden = waterAt(x, y);
+    c.x = x; c.y = y; c.h = c.ax === 'x' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? H : -H);
   }
   for (const tw of tumbles) { tw.x += tw.sp * dt; tw.ph += dt * tw.sp * 0.2; if (tw.x > cam.x + 400) { tw.x = cam.x - 400; tw.y = cam.y + rr(-400, 400); } }
   if (train) { train.y += train.dir * 46 * dt; if (train.y > train.y1) train.dir = -1; if (train.y < train.y0) train.dir = 1; }
@@ -795,10 +802,19 @@ function startNight() {
   S.time = 45 + chosen.length * 13; S.combo = 0;
   // enemies (not too close to start)
   const far = () => { for (let i = 0; i < 80; i++) { const p = { x: rr(80, WS - 80), y: rr(80, WS - 80) }; if (dist(p, P) > 260 && !waterAt(p.x, p.y)) return p; } return { x: 100, y: 100 }; };
-  const onRoad = (p) => { if (Math.random() < 0.5) p.x = Math.round(p.x / BS) * BS; else p.y = Math.round(p.y / BS) * BS; return p; };
+  const onRoad = (p) => {
+    if (OSMW && OSM_ROADPTS.length) { for (let i = 0; i < 60; i++) { const q = OSM_ROADPTS[Math.random() * OSM_ROADPTS.length | 0]; if (Math.hypot(q[0] - P.x, q[1] - P.y) > 260) return { x: q[0], y: q[1] }; } }
+    if (Math.random() < 0.5) p.x = Math.round(p.x / BS) * BS; else p.y = Math.round(p.y / BS) * BS; return p; };
   for (let i = 0; i < 1 + n * 2; i++) { let p = onRoad(far()); for (let t2 = 0; t2 < 20 && waterAt(p.x, p.y); t2++) p = onRoad(far()); enemies.push({ kind: 'sam', x: p.x, y: p.y, h: rnd() * TAU, lock: 0, cd: rr(1, 4), r: 12 }); }
   for (let i = 0; i < 1 + n; i++) { const p = far(); enemies.push({ kind: 'flak', x: p.x, y: p.y, h: 0, cd: rr(1, 3), r: 12 }); }
-  for (let i = 0; i < 2 + n; i++) { let p = far(); p.x = Math.round(p.x / BS) * BS; for (let t2 = 0; t2 < 20 && waterAt(p.x, p.y); t2++) { p = far(); p.x = Math.round(p.x / BS) * BS; } enemies.push({ kind: 'tank', x: p.x, y: p.y, dir: Math.random() < .5 ? 1 : 3, h: 0, th: 0, cd: rr(2, 5), r: 12, sp: 16 + n * 2, lastTurn: null }); }
+  const patrols = OSMW ? OSM_ROADS.filter(r => r.pi.L > 160) : [];
+  if (patrols.length) for (let i = 0; i < 2 + n; i++) { // tanks patrol real streets
+    let rd = null; for (let t2 = 0; t2 < 30; t2++) { const c = patrols[Math.random() * patrols.length | 0], [mx, my] = osmAlong(c.pi, c.pi.L / 2); if (Math.hypot(mx - P.x, my - P.y) > 240) { rd = c; break; } }
+    if (!rd) rd = patrols[Math.random() * patrols.length | 0];
+    const s0 = Math.random() * rd.pi.L, [x, y, a] = osmAlong(rd.pi, s0);
+    enemies.push({ kind: 'tank', x, y, path: rd.pi, s: s0, dir: Math.random() < .5 ? 1 : -1, h: a, th: 0, cd: rr(2, 5), r: 12, sp: 16 + n * 2 });
+  }
+  else for (let i = 0; i < 2 + n; i++) { let p = far(); p.x = Math.round(p.x / BS) * BS; for (let t2 = 0; t2 < 20 && waterAt(p.x, p.y); t2++) { p = far(); p.x = Math.round(p.x / BS) * BS; } enemies.push({ kind: 'tank', x: p.x, y: p.y, dir: Math.random() < .5 ? 1 : 3, h: 0, th: 0, cd: rr(2, 5), r: 12, sp: 16 + n * 2, lastTurn: null }); }
   for (let i = 0; i < 2; i++) { const p = far(); pickups.push({ x: p.x, y: p.y, t: Math.random() * 10 }); }
   S.jetT = Math.max(4, 12 - n); S.ambT = 0;
   S.banner = R.name; S.bannerT = 3; S.sub = 'NIGHT ' + n + ' - ' + R.sub + ' - ' + S.targets + ' GIFTS';
@@ -1158,6 +1174,17 @@ function update(dt) {
         vfx('muzzle', e.x, e.y, 10, 30);
         for (let i = 0; i < 4; i++) part({ x: e.x, y: e.y, alt: 6, va: 180, vx: (P.x - e.x) * 0.8, vy: (P.y - e.y) * 0.8, life: 0.25, col: '#ffe080', add: true, tracer: true });
       }
+    } else if (e.kind === 'tank' && e.path) { // patrol a real street, turning back at the ends
+      e.s += e.dir * e.sp * dt; if (e.s > e.path.L) { e.s = e.path.L; e.dir = -1; } if (e.s < 0) { e.s = 0; e.dir = 1; }
+      const [x, y, a] = osmAlong(e.path, e.s); e.x = x; e.y = y; const tgt = e.dir > 0 ? a : a + Math.PI;
+      e.h += angDiff(tgt, e.h) * Math.min(1, dt * 4); e.th += angDiff(toP, e.th) * Math.min(1, dt * 2); e.cd -= dt;
+      if (d < 200 && e.cd <= 0) {
+        e.cd = rr(2.5, 4);
+        flakWarns.push({ x: P.x + P.vx * 0.9 + rr(-10, 10), y: P.y + P.vy * 0.9 + rr(-10, 10), alt: PA() + rr(-3, 3), t: 0, T: 1.05 });
+        vfx('muzzle', e.x + Math.cos(e.th) * 16, e.y + Math.sin(e.th) * 16, 6, 30); part({ type: 'blast', x: e.x, y: e.y, alt: 4, life: 0.15, r: 4, hidden: true });
+        sfx('boom', 0.35, 1.4);
+      }
+      if (Math.random() < dt * 4) part({ x: e.x - Math.cos(e.h) * 12, y: e.y - Math.sin(e.h) * 12, alt: 2, va: 6, life: 0.8, col: '#e8eef8', size: 2, smoke: true });
     } else if (e.kind === 'tank') {
       const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
       const [dx, dy] = dirs[e.dir];
@@ -1524,7 +1551,7 @@ function renderCockpit() {
   for (const j of jets) if (j.delay <= 0) addStack('jet', j.x, j.y, j.h, ALT + 6);
   for (const gf of gifts) addStack(gf.kind, gf.x, gf.y, gf.h, gf.alt);
   if (train) addStack('el_train', train.x, train.y, train.dir > 0 ? H : -H, 14);
-  for (const c of cars) if (!c.hidden) { const x = c.ax === 'x' ? c.p : c.c, y = c.ax === 'x' ? c.c : c.p; if (Math.abs(x - P.x) < maxZ && Math.abs(y - P.y) < maxZ) addStack(c.kind || 'car_red', x, y, c.ax === 'x' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? H : -H), 0); }
+  for (const c of cars) if (!c.hidden && c.x !== undefined) { if (Math.abs(c.x - P.x) < maxZ && Math.abs(c.y - P.y) < maxZ) addStack(c.kind || 'car_red', c.x, c.y, c.h, 0); }
   for (const pk of pickups) { const pr = cproj(pk.x, pk.y, ALT); if (pr) items.push({ z: pr[3], draw: () => { const sc = Math.min(4, pr[2]); g.fillStyle = '#f4f6ff'; g.fillRect(Math.round(pr[0] - 5 * sc), Math.round(pr[1] - 6 * sc), Math.ceil(4 * sc), Math.ceil(9 * sc)); g.fillStyle = '#c8884a'; g.fillRect(Math.round(pr[0] + sc), Math.round(pr[1] - 3 * sc), Math.ceil(5 * sc), Math.ceil(5 * sc)); } }); }
   for (const b2 of bombs) { const pr = cproj(b2.x, b2.y, b2.alt); if (pr) items.push({ z: pr[3], draw: () => { g.fillStyle = '#16141c'; const sc = Math.min(4, pr[2]); g.fillRect(Math.round(pr[0] - sc), Math.round(pr[1] - 2 * sc), Math.ceil(2 * sc), Math.ceil(4 * sc)); } }); }
   items.sort((a, b) => b.z - a.z);
@@ -1779,7 +1806,7 @@ function render() {
   const list = [];
   for (const s of statics) list.push(s);
   if (playing) for (const e of enemies) list.push(e);
-  for (const c of cars) if (!c.hidden) list.push({ kind: c.kind || 'car_red', x: c.ax === 'x' ? c.p : c.c, y: c.ax === 'x' ? c.c : c.p, h: c.ax === 'x' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? H : -H), moving: true });
+  for (const c of cars) if (!c.hidden && c.x !== undefined) list.push({ kind: c.kind || 'car_red', x: c.x, y: c.y, h: c.h, moving: true });
   const drawn = [];
   const items = [];
   for (const o of list) { const [sx, sy] = proj(o.x, o.y); if (onScreen(sx, sy, 70)) items.push([sy, o]); }
@@ -2225,6 +2252,8 @@ function drawHUD() {
   text('COOKIES ' + S.cookies, bx0 + 36, 30, '#ffe9c0');
   }
   if (S.combo > 1 && S.comboT > 0) text('COMBO X' + S.combo, 4, 39, '#ffd24a');
+  if (OSM.on && R === HOME && (S.mode === 'play' || S.mode === 'pause')) { // map credit while flying your real town
+    const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; }
   // altimeter: low = under the radar, high = above the searchlights
   if (S.mode === 'play' || S.mode === 'pause') {
     const ah = Math.round(Math.min(64, VH * 0.16)), ax = 4, ay = Math.round(VH * 0.42 - ah / 2), az = (P.az || 0) + loopAlt();
@@ -2288,7 +2317,13 @@ function drawMenu() {
     for (const [bb, lab, col] of [[btns.town, nm, '#ffd24a'], [btns.look, lk, '#7dff9a'], [btns.loc, lc, '#9ad8ff']]) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bb.x - 1, bb.y - 1, bb.w + 2, bb.h + 2); ctx.fillStyle = '#1e1a3a'; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); textC(lab, VW / 2, bb.y + 3, col, 1, null); }
     let lines = ['YOUR TOWN, THEN AROUND THE WORLD', 'FLY TO THE GREEN LIT HOUSES', 'DROP WHEN THE RING TURNS GREEN', 'DODGE MISSILES, FLAK & JETS', 'FLARES BREAK MISSILE LOCKS', 'BEAT THE SUNRISE'];
     if (S.locMsg) textC(S.locMsg, VW / 2, ty + 50, '#9ad8ff');
-    const top2 = ty + 60; let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
+    { // real streets status (OpenStreetMap) + the required credit
+      const sy = ty + (S.locMsg ? 59 : 50);
+      if (OSM.on && R === HOME) { textC('REAL STREETS ON', VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); }
+      else if (OSM.state === 'loading') textC('LOADING YOUR REAL STREETS' + '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), VW / 2, sy, '#ffd24a');
+      else textC(OSM.state === 'ready' ? 'NOT ENOUGH MAP DATA HERE - CLASSIC TOWN' : OSM.state === 'failed' ? 'MAP OFFLINE - CLASSIC TOWN' : '', VW / 2, sy, '#8a9ac0');
+    }
+    const top2 = ty + 60 + (S.locMsg ? 9 : 0) + (OSM.on ? 9 : 0); let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
     while (lines.length && iy + lines.length * 8 + 30 > VH - 44) lines = lines.slice(1);
     lines.forEach((l, i) => textC(l, VW / 2, iy + i * 8, '#cfe0ff'));
     const ctl = 'ontouchstart' in window ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS STEER+CLIMB  SPACE DROP  F FLARE  B BOOST  Q LOOP';
@@ -2337,7 +2372,7 @@ function frame(ts) {
   ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, VW, VH); textC('LOADING...', VW / 2, VH / 2, '#fff', 2);
   await loadModels(); await loadTeam(); await loadVFX(); await loadSakuga();
   if (isFinite(PICK.lat) && isFinite(PICK.lon)) { HOME.lat = PICK.lat; HOME.lon = PICK.lon; HOME.cont = contOf(PICK.lat, PICK.lon); if (PICK.city) HOME.city = PICK.city; }
-  themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive);
+  themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive); osmFetch(HOME.lat, HOME.lon);
   buildWorld(HOME); applyWeather();
   P = { x: WS / 2, y: WS / 2, h: 0, vx: 0, vy: 0, hp: 5, maxhp: 5 };
   enemies = []; missiles = []; jets = []; flakWarns = []; gifts = []; parts = []; flares = []; pickups = []; jetWarns = []; bombs = [];
