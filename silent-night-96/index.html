@@ -264,11 +264,11 @@ let statics = [], houses = [], searchlights = [], snowPat = null;
 /* Santa's route: starts at the North Pole, then follows midnight west around the globe */
 const REGIONS = [
   { name: 'LAPLAND', sub: 'THE FAR NORTH', city: 'ROVANIEMI', lat: 66.50, lon: 25.73, houses: ['house_a', 'house_b', 'house_c'], trees: ['pine'], extra: 'snowman', ground: [[200, 212, 234], [184, 198, 226], [226, 234, 248]], road: '#5a6078', edge: '#9aa4c0', lane: '#c8b060', drive: '#8c94ae', pond: ['#a9c4e4', '#c8daf2'], weather: 'snow', amt: 1, dark: [8, 10, 40], tall: 'apartment', tallP: 0.14 },
-  { name: 'ASIA', sub: 'NEON CITY', city: 'TOKYO', lat: 35.68, lon: 139.69, houses: ['as_a', 'as_b', 'as_c'], trees: ['broadleaf'], extra: null, ground: [[78, 82, 100], [68, 72, 90], [100, 104, 128]], road: '#2c2e3e', edge: '#5a5e78', lane: '#e8e8f0', drive: '#4a4e64', pond: ['#3a4a7a', '#5a6ab0'], weather: 'rain', amt: 1, dark: [18, 6, 42], tall: 'tower_neon', tallP: 0.34 },
-  { name: 'AUSTRALIA', sub: 'SUMMER CHRISTMAS', city: 'SYDNEY', lat: -33.87, lon: 151.21, houses: ['au_a', 'au_b', 'au_c'], trees: ['palm'], extra: null, pools: true, ground: [[104, 146, 74], [92, 130, 64], [128, 166, 90]], road: '#3e4250', edge: '#c8c0a0', lane: '#f0e8c0', drive: '#b8b098', pond: ['#3ab0e0', '#8ae0ff'], weather: 'fireflies', amt: 0.6, dark: [10, 16, 46], tall: 'apartment', tallP: 0.1 },
-  { name: 'EUROPE', sub: 'OLD TOWN', city: 'PRAGUE', lat: 50.08, lon: 14.43, houses: ['eu_a', 'eu_b', 'eu_c'], trees: ['pine', 'broadleaf'], extra: 'snowman', ground: [[172, 174, 188], [154, 156, 170], [190, 192, 206]], road: '#4a4c5e', edge: '#8a8ca0', lane: '#d8d0b0', drive: '#7a7c90', pond: ['#7a9ac0', '#a8c0e0'], weather: 'snow', amt: 0.5, dark: [12, 10, 36], tall: 'apartment', tallP: 0.18 },
-  { name: 'SOUTH AMERICA', sub: 'JUNGLE COAST', city: 'RIO', lat: -22.91, lon: -43.17, houses: ['sa_a', 'sa_b', 'sa_c'], trees: ['palm', 'broadleaf'], extra: null, ground: [[64, 124, 66], [52, 108, 56], [88, 148, 78]], road: '#4a4640', edge: '#a08c6a', lane: '#e8d8a0', drive: '#a08c6a', pond: ['#2a8aa0', '#6ac8d8'], weather: 'fireflies', amt: 1, dark: [6, 18, 38], tall: 'apartment', tallP: 0.1 },
-  { name: 'NORTH AMERICA', sub: 'SNOWY SUBURBS', city: 'CHICAGO', lat: 41.88, lon: -87.63, houses: ['na_a', 'na_b', 'na_c'], trees: ['pine'], extra: 'snowman', ground: [[204, 214, 236], [186, 200, 228], [230, 236, 250]], road: '#5a6078', edge: '#9aa4c0', lane: '#c8b060', drive: '#8c94ae', pond: ['#a9c4e4', '#c8daf2'], weather: 'snow', amt: 1.6, dark: [8, 10, 40], tall: 'apartment', tallP: 0.12 },
+  { name: 'ASIA', sub: 'NEON CITY', city: 'TOKYO', lat: 35.68, lon: 139.69, houses: ['as_a', 'as_b', 'as_c', 'as_d', 'as_e', 'as_f'], trees: ['broadleaf'], extra: null, ground: [[78, 82, 100], [68, 72, 90], [100, 104, 128]], road: '#2c2e3e', edge: '#5a5e78', lane: '#e8e8f0', drive: '#4a4e64', pond: ['#3a4a7a', '#5a6ab0'], weather: 'rain', amt: 1, dark: [18, 6, 42], tall: 'tower_neon', tallP: 0.34 },
+  { name: 'AUSTRALIA', sub: 'SUMMER CHRISTMAS', city: 'SYDNEY', lat: -33.87, lon: 151.21, houses: ['au_a', 'au_b', 'au_c', 'au_d', 'au_e', 'au_f'], trees: ['palm'], extra: null, pools: true, ground: [[104, 146, 74], [92, 130, 64], [128, 166, 90]], road: '#3e4250', edge: '#c8c0a0', lane: '#f0e8c0', drive: '#b8b098', pond: ['#3ab0e0', '#8ae0ff'], weather: 'fireflies', amt: 0.6, dark: [10, 16, 46], tall: 'apartment', tallP: 0.1 },
+  { name: 'EUROPE', sub: 'OLD TOWN', city: 'PRAGUE', lat: 50.08, lon: 14.43, houses: ['eu_a', 'eu_b', 'eu_c', 'eu_d', 'eu_e', 'eu_f'], trees: ['pine', 'broadleaf'], extra: 'snowman', ground: [[172, 174, 188], [154, 156, 170], [190, 192, 206]], road: '#4a4c5e', edge: '#8a8ca0', lane: '#d8d0b0', drive: '#7a7c90', pond: ['#7a9ac0', '#a8c0e0'], weather: 'snow', amt: 0.5, dark: [12, 10, 36], tall: 'apartment', tallP: 0.18 },
+  { name: 'SOUTH AMERICA', sub: 'JUNGLE COAST', city: 'RIO', lat: -22.91, lon: -43.17, houses: ['sa_a', 'sa_b', 'sa_c', 'sa_d', 'sa_e', 'sa_f'], trees: ['palm', 'broadleaf'], extra: null, ground: [[64, 124, 66], [52, 108, 56], [88, 148, 78]], road: '#4a4640', edge: '#a08c6a', lane: '#e8d8a0', drive: '#a08c6a', pond: ['#2a8aa0', '#6ac8d8'], weather: 'fireflies', amt: 1, dark: [6, 18, 38], tall: 'apartment', tallP: 0.1 },
+  { name: 'NORTH AMERICA', sub: 'SNOWY SUBURBS', city: 'CHICAGO', lat: 41.88, lon: -87.63, houses: ['na_a', 'na_b', 'na_c', 'na_d', 'na_e', 'na_f'], trees: ['pine'], extra: 'snowman', ground: [[204, 214, 236], [186, 200, 228], [230, 236, 250]], road: '#5a6078', edge: '#9aa4c0', lane: '#c8b060', drive: '#8c94ae', pond: ['#a9c4e4', '#c8daf2'], weather: 'snow', amt: 1.6, dark: [8, 10, 40], tall: 'apartment', tallP: 0.12 },
 ];
 let R = REGIONS[0];
 /* ---------- HOME: the first stop is wherever the player is ----------
@@ -319,13 +319,13 @@ function themeHome() {
     desert: [[206, 180, 130], [190, 162, 114], [222, 200, 152]], city: [[118, 120, 130], [104, 106, 118], [136, 138, 148]], farm: [[118, 128, 84], [104, 114, 74], [136, 146, 98]] };
   const snowy = biome === 'SNOW' || (cl === 'snowy' && !['DESERT', 'BEACH', 'TROPICAL'].includes(biome));
   // houses follow where in the world you are; the look follows your land
-  const H3 = k => [k + '_a', k + '_b', k + '_c'];
+  const H3 = k => 'abcdefg'.split('').map(x => k + '_' + x).filter(n => !MODELS || MODELS[n]); // every house shape in that set
   let houses;
   if (c === 'Europe') houses = biome === 'DESERT' || biome === 'BEACH' || biome === 'TROPICAL' ? H3('au') : H3('eu');
   else if (c === 'Asia') houses = biome === 'DESERT' ? H3('sb') : H3('as');
   else if (c === 'Australia' || c === 'Pacific') houses = snowy ? H3('na') : H3('au');
   else if (c === 'Africa' || south) houses = snowy ? H3('na') : biome === 'DESERT' ? H3('sb') : H3('sa');
-  else houses = snowy ? H3('na') : biome === 'WOODS' ? ['cabin_a', 'cabin_b', 'us_a'] : (biome === 'CITY' || biome === 'FARM' || cl === 'mild') && biome !== 'DESERT' && biome !== 'BEACH' ? H3('us') : H3('sb');
+  else houses = snowy ? H3('na') : biome === 'WOODS' ? ['cabin_a', 'cabin_b', 'us_a', 'lap_d', 'us_d'] : (biome === 'CITY' || biome === 'FARM' || cl === 'mild') && biome !== 'DESERT' && biome !== 'BEACH' ? H3('us') : H3('sb');
   const regional = PICK.look === 'AUTO' && biome !== 'DESERT' ? (c === 'Europe' ? 'prague' : c === 'Asia' ? 'tokyo' : (c === 'Australia' || c === 'Pacific') ? 'sydney' : (c === 'Africa' || south) && biome === 'TROPICAL' ? 'rio' : null) : null;
   const kit = regional || { DESERT: 'desert', SUBURBS: snowy ? 'snowtown' : 'la', CITY: 'city', SNOW: 'snowtown', WOODS: 'woods', FARM: 'farm', BEACH: 'beach', TROPICAL: 'tropical' }[biome];
   const ground = snowy ? G.snowy : biome === 'DESERT' ? G.desert : biome === 'CITY' ? G.city : biome === 'FARM' ? G.farm : biome === 'TROPICAL' ? G.tropical : biome === 'WOODS' ? G.mild : cl === 'mild' ? G.mild : G.warm;
@@ -531,7 +531,7 @@ const KITS = {
 };
 let tumbles = [];
 REGIONS[0].kit = 'lapland'; REGIONS[1].kit = 'tokyo'; REGIONS[2].kit = 'sydney'; REGIONS[3].kit = 'prague'; REGIONS[4].kit = 'rio'; REGIONS[5].kit = 'chicago';
-REGIONS[0].houses = ['cabin_a', 'cabin_b', 'house_a'];
+REGIONS[0].houses = ['cabin_a', 'cabin_b', 'house_a', 'lap_d', 'lap_e'];
 REGIONS[1].trees = ['broadleaf', 'cherry', 'cherry'];
 let K = {}, waterSet = new Set(), bridges = [], cars = [], train = null;
 const isW = (bx, by) => {
@@ -926,6 +926,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.mode === 'title' && !S.askNow && !S.picker && progTap(p)) return;
   if (S.mode === 'title' && !S.picker && !PANEL.open && btns.eve && inB(btns.eve, p)) { S.daily = null; startFromMenu(true); return; }
   if (S.mode === 'over' && inB(btns.share, p)) { shareRun(); return; }
+  if (S.mode === 'title' && btns.mapRetry && inB(btns.mapRetry, p)) { osmRetry(); return; }
   if (S.mode === 'title' && inB(btns.loc, p)) { askLocation(); return; }
   if (S.mode === 'title' && S.picker) { pickerTap(p); return; }
   if (S.mode === 'title' && inB(btns.town, p)) { S.picker = { page: 0 }; return; }
@@ -2533,9 +2534,13 @@ function drawMenu() {
     if (S.locMsg) textC(S.locMsg, VW / 2, ty + 50, '#9ad8ff');
     { // real streets status (OpenStreetMap) + the required credit
       const sy = ty + (S.locMsg ? 59 : 50);
-      if (OSM.on && R === HOME) { textC('REAL STREETS ON', VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); }
-      else if (OSM.state === 'loading') textC('LOADING YOUR REAL STREETS' + '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), VW / 2, sy, '#ffd24a');
-      else textC(OSM.state === 'ready' ? 'NOT ENOUGH MAP DATA HERE - CLASSIC TOWN' : OSM.state === 'failed' ? 'MAP OFFLINE - CLASSIC TOWN' : '', VW / 2, sy, '#8a9ac0');
+      let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+      btns.mapRetry = null;
+      if (OSM.on && R === HOME) { textC('REAL STREETS: ' + (PICK.name || HOME.city), VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); }
+      else if (framed) textC('REAL STREETS LOAD ON THE LIVE SITE ONLY', VW / 2, sy, '#ffb04a');
+      else if (OSM.state === 'loading' || OSM.state === 'queued') textC('LOADING YOUR REAL STREETS' + '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), VW / 2, sy, '#ffd24a');
+      else if (OSM.state === 'failed') { const l = OSM.err === 'data' ? 'MAP DATA ERROR - TAP TO RETRY' : 'MAP SERVERS BUSY - TAP TO RETRY'; btns.mapRetry = { x: VW / 2 - textW(l) / 2 - 4, y: sy - 3, w: textW(l) + 8, h: 11 }; textC(l, VW / 2, sy, '#ffb04a'); }
+      else if (OSM.state === 'ready') textC('NOT ENOUGH MAP DATA HERE - CLASSIC TOWN', VW / 2, sy, '#8a9ac0');
     }
     const top2 = ty + 60 + (S.locMsg ? 9 : 0) + (OSM.on ? 9 : 0); let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
     while (lines.length && iy + lines.length * 8 + 30 > VH - 76 - SAFE.b) lines = lines.slice(1);

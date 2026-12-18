@@ -811,5 +811,341 @@
   "h": 11,
   "src": "sprites/vending.png",
   "emi": "sprites/vending_e.png"
+ },
+ "eu_d": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/eu_d.png",
+  "emi": "sprites/eu_d_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "twostory",
+  "big": true
+ },
+ "eu_e": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/eu_e.png",
+  "emi": "sprites/eu_e_e.png",
+  "chim": [
+   -3.0,
+   -6.0
+  ],
+  "target": true,
+  "style": "townhouse",
+  "big": true
+ },
+ "eu_f": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/eu_f.png",
+  "emi": "sprites/eu_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "as_d": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/as_d.png",
+  "emi": "sprites/as_d_e.png",
+  "chim": [
+   -3.0,
+   -6.0
+  ],
+  "target": true,
+  "style": "townhouse",
+  "big": true
+ },
+ "as_e": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/as_e.png",
+  "emi": "sprites/as_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "flat",
+  "big": false
+ },
+ "as_f": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/as_f.png",
+  "emi": "sprites/as_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "twostory",
+  "big": true
+ },
+ "au_d": {
+  "w": 40,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/au_d.png",
+  "emi": "sprites/au_d_e.png",
+  "chim": [
+   9.0,
+   -1.0
+  ],
+  "target": true,
+  "style": "ranch",
+  "big": true
+ },
+ "au_e": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/au_e.png",
+  "emi": "sprites/au_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "au_f": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/au_f.png",
+  "emi": "sprites/au_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "flat",
+  "big": false
+ },
+ "sa_d": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/sa_d.png",
+  "emi": "sprites/sa_d_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "flat",
+  "big": false
+ },
+ "sa_e": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/sa_e.png",
+  "emi": "sprites/sa_e_e.png",
+  "chim": [
+   -3.0,
+   -6.0
+  ],
+  "target": true,
+  "style": "townhouse",
+  "big": true
+ },
+ "sa_f": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/sa_f.png",
+  "emi": "sprites/sa_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "na_d": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/na_d.png",
+  "emi": "sprites/na_d_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "twostory",
+  "big": true
+ },
+ "na_e": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/na_e.png",
+  "emi": "sprites/na_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "na_f": {
+  "w": 40,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/na_f.png",
+  "emi": "sprites/na_f_e.png",
+  "chim": [
+   9.0,
+   -1.0
+  ],
+  "target": true,
+  "style": "ranch",
+  "big": true
+ },
+ "sb_d": {
+  "w": 40,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/sb_d.png",
+  "emi": "sprites/sb_d_e.png",
+  "chim": [
+   9.0,
+   -1.0
+  ],
+  "target": true,
+  "style": "ranch",
+  "big": true
+ },
+ "sb_e": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/sb_e.png",
+  "emi": "sprites/sb_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "flat",
+  "big": false
+ },
+ "sb_f": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/sb_f.png",
+  "emi": "sprites/sb_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "sb_g": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/sb_g.png",
+  "emi": "sprites/sb_g_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "twostory",
+  "big": true
+ },
+ "us_d": {
+  "w": 40,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/us_d.png",
+  "emi": "sprites/us_d_e.png",
+  "chim": [
+   9.0,
+   -1.0
+  ],
+  "target": true,
+  "style": "ranch",
+  "big": true
+ },
+ "us_e": {
+  "w": 32,
+  "l": 32,
+  "h": 40,
+  "src": "sprites/us_e.png",
+  "emi": "sprites/us_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "twostory",
+  "big": true
+ },
+ "us_f": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/us_f.png",
+  "emi": "sprites/us_f_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
+ },
+ "lap_d": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/lap_d.png",
+  "emi": "sprites/lap_d_e.png",
+  "chim": [
+   -4.0,
+   -1.0
+  ],
+  "target": true,
+  "style": "aframe",
+  "big": false
+ },
+ "lap_e": {
+  "w": 32,
+  "l": 32,
+  "h": 30,
+  "src": "sprites/lap_e.png",
+  "emi": "sprites/lap_e_e.png",
+  "chim": [
+   3.0,
+   -4.0
+  ],
+  "target": true,
+  "style": "hip",
+  "big": false
  }
 }

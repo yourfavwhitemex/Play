@@ -7,7 +7,7 @@
 const OSM = { key: null, data: null, state: 'idle', lat: NaN, lon: NaN, on: false }; // OSM.* mirrors the HOME town for the title screen
 const OSMC = {}; // every town: key -> { state: 'queued'|'loading'|'ready'|'failed', data, lat, lon }
 const OSM_SC = 3; // world px per metre
-const OSM_EP = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OSM_EP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const OSM_DRIVE = { motorway: 30, trunk: 28, primary: 26, secondary: 24, tertiary: 22, motorway_link: 16, trunk_link: 16, primary_link: 16, secondary_link: 16, tertiary_link: 16, unclassified: 18, residential: 18, living_street: 16, road: 18, service: 9 };
 const OSM_MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'road']);
 const osmKey = (lat, lon) => lat.toFixed(3) + ',' + lon.toFixed(3);
@@ -17,7 +17,8 @@ const osmSpot = reg => reg.home ? [reg.lat, reg.lon] : (OSM_SPOT[reg.name] || [r
 function osmFor(reg) { const [la, lo] = osmSpot(reg), e = OSMC[osmKey(la, lo)]; return e && e.state === 'ready' ? e.data : null; }
 function osmStateFor(reg) { const [la, lo] = osmSpot(reg), e = OSMC[osmKey(la, lo)]; return e ? e.state : 'idle'; }
 let OSM_Q = [], OSM_BUSY = false;
-function osmSync() { const e = OSMC[osmKey(HOME.lat, HOME.lon)]; OSM.key = osmKey(HOME.lat, HOME.lon); OSM.state = e ? (e.state === 'queued' ? 'loading' : e.state) : 'idle'; OSM.data = e && e.data; }
+function osmSync() { const e = OSMC[osmKey(HOME.lat, HOME.lon)]; OSM.key = osmKey(HOME.lat, HOME.lon); OSM.state = e ? (e.state === 'queued' ? 'loading' : e.state) : 'idle'; OSM.data = e && e.data; OSM.err = e && e.err; }
+function osmRetry() { const k = osmKey(HOME.lat, HOME.lon); delete OSMC[k]; osmFetch(HOME.lat, HOME.lon, true); }
 // queue a town; `first` puts it at the front (your home town)
 function osmFetch(lat, lon, first = true) {
   if (!isFinite(lat) || !isFinite(lon)) return;
@@ -43,7 +44,9 @@ async function osmPump() { // one download at a time, so the public map servers 
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
       const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
       clearTimeout(tm); if (!r.ok) continue;
-      e.data = osmCompact(await r.json(), lat, lon); e.state = 'ready'; ok = true;
+      const j = await r.json();
+      try { e.data = osmCompact(j, lat, lon); } catch (er2) { console.warn('map data', er2); e.err = 'data'; break; } // a server answered; the data itself tripped us up
+      e.state = 'ready'; e.err = null; ok = true;
       osmStore(key, e.data); break;
     } catch (er) {}
   }
@@ -297,7 +300,8 @@ function buildWorldOSM(reg, d) {
   for (const m of models) {
     const nr = nearRoad(m.cx, m.cy), hd = nr ? Math.atan2(nr[1] - m.cy, nr[0] - m.cx) : osmAxis(m.p);
     if (m.kind === 'house') {
-      const o = put(R.houses[rnd() * R.houses.length | 0], m.cx, m.cy, hd, 18, { house: true }); houses.push(o);
+      const big = m.aM > 170, fit = R.houses.filter(n => MODELS[n] && !!MODELS[n].big === big), pool = fit.length ? fit : R.houses; // match the real footprint
+      const o = put(pool[rnd() * pool.length | 0], m.cx, m.cy, hd, 18, { house: true }); houses.push(o);
       if (nr) { // a driveway out to the street, a mailbox, a car, some bushes
         const dx = Math.cos(hd), dy = Math.sin(hd), sx = -dy * 9, sy = dx * 9, Ld = Math.hypot(nr[0] - m.cx, nr[1] - m.cy);
         if (Ld < 75) { const dw = []; for (let t = 12; t < Ld - 4; t += 1) dw.push(m.cx + sx + dx * t, m.cy + sy + dy * t); if (dw.length > 3) { gctx.fillStyle = R.drive; for (let k = 0; k < dw.length; k += 2) gctx.fillRect(dw[k] - 3 | 0, dw[k + 1] - 3 | 0, 7, 7); } if (rnd() < 0.45) put(carKind(), m.cx + sx + dx * 26, m.cy + sy + dy * 26, hd + Math.PI, 7, { prop: true }); put('mailbox', m.cx + sx * 1.8 + dx * (Ld - 12), m.cy + sy * 1.8 + dy * (Ld - 12), hd, 2, { prop: true }); }
