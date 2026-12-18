@@ -4,54 +4,103 @@
    game's palette with curbs, roof outlines and drop walls. Houses become sprite-stacked homes with chimneys;
    bigger buildings become flat roofs (or towers); parks, water, pools, lamps, parked and moving cars follow the
    real map. If the data is thin or can't load, the generated town is used instead. */
-const OSM = { key: null, data: null, state: 'idle', lat: NaN, lon: NaN, on: false };
+const OSM = { key: null, data: null, state: 'idle', lat: NaN, lon: NaN, on: false }; // OSM.* mirrors the HOME town for the title screen
+const OSMC = {}; // every town: key -> { state: 'queued'|'loading'|'ready'|'failed', data, lat, lon }
 const OSM_SC = 3; // world px per metre
 const OSM_EP = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const OSM_DRIVE = { motorway: 30, trunk: 28, primary: 26, secondary: 24, tertiary: 22, motorway_link: 16, trunk_link: 16, primary_link: 16, secondary_link: 16, tertiary_link: 16, unclassified: 18, residential: 18, living_street: 16, road: 18, service: 9 };
 const OSM_MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'road']);
 const osmKey = (lat, lon) => lat.toFixed(3) + ',' + lon.toFixed(3);
-let OSMW = null; // label raster of the current real-streets world (null = generated town)
-const L_ = { BASE: 0, LAWN: 1, PARK: 2, WOOD: 3, FARM: 4, SCRUB: 5, SAND: 6, PAVED: 7, WATER: 8, POOL: 9, WALK: 10, ROAD: 11, LANE: 12, DRIVE: 13, ROOF_R: 14, ROOF_C: 15, ROOF_I: 16, ROOF_S: 17, WALL: 18, BRIDGE: 19, PITCH: 20, TRACK: 21, FOOT: 22, MWAY: 23, YARD: 24 };
-
-function osmFetch(lat, lon) {
+// where each tour stop's real map is taken from: a lived-in neighbourhood (houses = chimneys), near the city in its name
+const OSM_SPOT = { LAPLAND: [66.5005, 25.7445], ASIA: [35.6438, 139.6676], AUSTRALIA: [-33.8565, 151.1795], EUROPE: [50.0868, 14.4048], 'SOUTH AMERICA': [-22.9705, -43.1865], 'NORTH AMERICA': [41.9205, -87.6475] };
+const osmSpot = reg => reg.home ? [reg.lat, reg.lon] : (OSM_SPOT[reg.name] || [reg.lat, reg.lon]);
+function osmFor(reg) { const [la, lo] = osmSpot(reg), e = OSMC[osmKey(la, lo)]; return e && e.state === 'ready' ? e.data : null; }
+function osmStateFor(reg) { const [la, lo] = osmSpot(reg), e = OSMC[osmKey(la, lo)]; return e ? e.state : 'idle'; }
+let OSM_Q = [], OSM_BUSY = false;
+function osmSync() { const e = OSMC[osmKey(HOME.lat, HOME.lon)]; OSM.key = osmKey(HOME.lat, HOME.lon); OSM.state = e ? (e.state === 'queued' ? 'loading' : e.state) : 'idle'; OSM.data = e && e.data; }
+// queue a town; `first` puts it at the front (your home town)
+function osmFetch(lat, lon, first = true) {
   if (!isFinite(lat) || !isFinite(lon)) return;
-  const key = osmKey(lat, lon); if (OSM.key === key && OSM.state !== 'failed') return;
-  OSM.key = key; OSM.lat = lat; OSM.lon = lon; OSM.data = null; OSM.state = 'loading';
-  try { const c = JSON.parse(localStorage.getItem('sn96_osm') || 'null'); if (c && c.key === key && c.v === 2) { OSM.data = c.d; OSM.state = 'ready'; osmReady(); return; } } catch (e) {}
-  const half = WS / 2 / OSM_SC + 25, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
+  const key = osmKey(lat, lon); let e = OSMC[key];
+  if (e && (e.state === 'ready' || e.state === 'loading')) { osmSync(); return; }
+  if (!e) {
+    e = OSMC[key] = { state: 'queued', data: null, lat, lon };
+    try { const c = JSON.parse(localStorage.getItem('sn96_osm_' + key) || 'null'); if (c && c.v === 3) { e.data = c.d; e.state = 'ready'; osmSync(); osmReady(key); return; } } catch (er) {}
+  }
+  e.state = 'queued'; OSM_Q = OSM_Q.filter(k => k !== key); if (first) OSM_Q.unshift(key); else OSM_Q.push(key);
+  osmSync(); osmPump();
+}
+function osmFetchTour(regs) { for (const r of regs) { const [la, lo] = osmSpot(r); osmFetch(la, lo, !!r.home); } }
+async function osmPump() { // one download at a time, so the public map servers aren't hammered
+  if (OSM_BUSY || !OSM_Q.length) return; OSM_BUSY = true;
+  const key = OSM_Q.shift(), e = OSMC[key]; e.state = 'loading'; osmSync();
+  const { lat, lon } = e, half = WS / 2 / OSM_SC + 25, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
   const bb = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(6)).join(',');
-  const q = `[out:json][timeout:25];(way["highway"](${bb});way["building"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"~"^(water|wood|scrub|sand|beach|grassland|heath|bare_rock)$"](${bb});way["amenity"~"^(parking|school)$"](${bb});way["waterway"~"^(river|canal|stream|drain|ditch)$"](${bb});node["natural"="tree"](${bb}););out geom qt;`;
-  (async () => {
-    for (const ep of OSM_EP) {
-      try {
-        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 22000);
-        const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
-        clearTimeout(tm); if (!r.ok) continue;
-        const j = await r.json(); if (OSM.key !== key) return;
-        OSM.data = osmCompact(j, lat, lon); OSM.state = 'ready';
-        try { localStorage.setItem('sn96_osm', JSON.stringify({ v: 2, key, d: OSM.data })); } catch (e) {}
-        osmReady(); return;
-      } catch (e) {}
+  const q = `[out:json][timeout:30];(way["highway"](${bb});way["building"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"~"^(water|wood|scrub|sand|beach|grassland|heath|bare_rock|coastline)$"](${bb});way["amenity"~"^(parking|school)$"](${bb});way["waterway"~"^(river|canal|stream|drain|ditch|riverbank)$"](${bb});relation["natural"="water"](${bb});relation["leisure"="park"](${bb});relation["natural"="wood"](${bb});node["natural"="tree"](${bb}););out geom qt;`;
+  let ok = false;
+  for (const ep of OSM_EP) {
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+      const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+      clearTimeout(tm); if (!r.ok) continue;
+      e.data = osmCompact(await r.json(), lat, lon); e.state = 'ready'; ok = true;
+      osmStore(key, e.data); break;
+    } catch (er) {}
+  }
+  if (!ok) e.state = 'failed';
+  osmSync(); if (ok) osmReady(key);
+  OSM_BUSY = false; setTimeout(osmPump, 400);
+}
+function osmStore(key, d) { // keep each town on the device; drop the oldest ones if storage is full
+  const val = JSON.stringify({ v: 3, t: Date.now(), d });
+  for (let tries = 0; tries < 8; tries++) {
+    try { localStorage.setItem('sn96_osm_' + key, val); return; } catch (er) {
+      let old = null, ot = Infinity;
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('sn96_osm_') || k === 'sn96_osm_' + key) continue; try { const t = JSON.parse(localStorage.getItem(k)).t || 0; if (t < ot) { ot = t; old = k; } } catch (e2) { old = k; break; } }
+      if (!old) return; localStorage.removeItem(old);
     }
-    if (OSM.key === key) OSM.state = 'failed';
-  })();
+  }
+}
+// join relation member ways into closed rings
+function osmRings(members) {
+  const segs = members.filter(m => m.type === 'way' && m.geometry && m.geometry.length > 1 && m.geometry.every(Boolean)).map(m => ({ role: m.role, g: m.geometry.slice() }));
+  const same = (a, b) => a.lat === b.lat && a.lon === b.lon, out = [];
+  for (const role of ['outer', 'inner']) {
+    let left = segs.filter(s => (s.role || 'outer') === role).map(s => s.g);
+    while (left.length) {
+      let ring = left.shift(), grew = true;
+      while (!same(ring[0], ring[ring.length - 1]) && grew) {
+        grew = false;
+        for (let i = 0; i < left.length; i++) {
+          const g = left[i], end = ring[ring.length - 1];
+          if (same(end, g[0])) ring = ring.concat(g.slice(1)); else if (same(end, g[g.length - 1])) ring = ring.concat(g.slice(0, -1).reverse()); else continue;
+          left.splice(i, 1); grew = true; break;
+        }
+      }
+      if (ring.length > 3 && same(ring[0], ring[ring.length - 1])) out.push(ring);
+    }
+  }
+  return out;
 }
 // project to world px and keep only what the builder needs
 function osmCompact(j, lat0, lon0) {
   const mLat = 110540 * OSM_SC, mLon = 111320 * Math.cos(lat0 * Math.PI / 180) * OSM_SC;
   const P2 = g => { const a = []; for (const p of g) if (p) a.push(Math.round(WS / 2 + (p.lon - lon0) * mLon), Math.round(WS / 2 - (p.lat - lat0) * mLat)); return a; };
-  const d = { roads: [], bldg: [], areas: [], lines: [], trees: [] };
+  const d = { roads: [], bldg: [], areas: [], lines: [], trees: [], coast: [], multi: [] };
   for (const e of j.elements || []) {
     const t = e.tags || {};
     if (e.type === 'node') { if (t.natural === 'tree') d.trees.push(P2([e])); continue; }
+    if (e.type === 'relation') { const rings = osmRings(e.members || []).map(P2); if (rings.length) d.multi.push([t.natural === 'water' ? 'water' : t.natural === 'wood' ? 'wood' : 'park', rings]); continue; }
     if (!e.geometry || e.geometry.length < 2) continue;
     const p = P2(e.geometry), closed = e.geometry.length > 3 && e.geometry[0] && e.geometry[e.geometry.length - 1] && e.geometry[0].lat === e.geometry[e.geometry.length - 1].lat && e.geometry[0].lon === e.geometry[e.geometry.length - 1].lon;
+    if (t.natural === 'coastline') { d.coast.push(p); continue; }
     if (t.building && closed && t.building !== 'roof') { d.bldg.push([t.building, +t['building:levels'] || 0, p]); continue; }
     if (t.highway) {
       if (t.tunnel && t.tunnel !== 'no') continue; if (+t.layer < 0) continue;
       if (t.area === 'yes' && closed) { d.areas.push(['paved', p]); continue; }
       d.roads.push([t.highway, (t.bridge && t.bridge !== 'no' ? 1 : 0) | (t.oneway === 'yes' ? 2 : 0) | (t.service ? 4 : 0), p]); continue;
     }
+    if (t.waterway === 'riverbank' && closed) { d.areas.push(['water', p]); continue; }
     if (t.waterway) { d.lines.push([t.waterway === 'river' ? 30 : t.waterway === 'canal' ? 20 : 8, p]); continue; }
     if (!closed) continue;
     const cat = t.leisure === 'swimming_pool' ? 'pool' : t.leisure === 'pitch' ? 'pitch'
@@ -67,12 +116,14 @@ function osmCompact(j, lat0, lon0) {
   }
   return d;
 }
+let OSMW = null; // label raster of the current real-streets world (null = generated town)
+const L_ = { BASE: 0, LAWN: 1, PARK: 2, WOOD: 3, FARM: 4, SCRUB: 5, SAND: 6, PAVED: 7, WATER: 8, POOL: 9, WALK: 10, ROAD: 11, LANE: 12, DRIVE: 13, ROOF_R: 14, ROOF_C: 15, ROOF_I: 16, ROOF_S: 17, WALL: 18, BRIDGE: 19, PITCH: 20, TRACK: 21, FOOT: 22, MWAY: 23, YARD: 24 };
 function osmUsable(d) {
   if (!d) return false;
   const homes = d.bldg.filter(b => osmHouseish(b[0]) && osmArea(b[2]) / (OSM_SC * OSM_SC) < 400).length;
   return d.roads.length >= 6 && (homes >= 12 || d.bldg.length >= 25);
 }
-function osmReady() { if (typeof MODELS === 'undefined' || !MODELS) return; if (typeof S !== 'undefined' && (S.mode === 'title' || S.mode === 'splash') && typeof R !== 'undefined' && R === HOME) { buildWorld(HOME); if (typeof bakeClear === 'function') bakeClear(); } }
+function osmReady(key) { if (typeof MODELS === 'undefined' || !MODELS) return; if (key === osmKey(HOME.lat, HOME.lon) && typeof S !== 'undefined' && (S.mode === 'title' || S.mode === 'splash') && typeof R !== 'undefined' && R === HOME) { buildWorld(HOME); if (typeof bakeClear === 'function') bakeClear(); } }
 const osmHouseish = t => /^(house|detached|residential|semidetached_house|bungalow|terrace|farm|cabin|yes|static_caravan)$/.test(t);
 function osmArea(p) { let a = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(a) / 2; }
 function osmCentroid(p) { let x = 0, y = 0, n = p.length / 2 - 1; for (let i = 0; i < n * 2; i += 2) { x += p[i]; y += p[i + 1]; } return [x / n, y / n]; }
@@ -89,6 +140,29 @@ function osmFillPoly(Lb, p, v, only) { // even-odd scanline fill; `only` = set o
     xs.sort((a, b) => a - b);
     for (let k = 0; k + 1 < xs.length; k += 2) { const a = Math.max(0, Math.round(xs[k])), b = Math.min(WS - 1, Math.round(xs[k + 1]) - 1), row = y * WS; for (let x = a; x <= b; x++) if (!only || only.has(Lb[row + x])) Lb[row + x] = v; }
   }
+}
+function osmFillRings(Lb, rings, v, only) { // even-odd over several rings (multipolygons with holes)
+  let y0 = Infinity, y1 = -Infinity; for (const p of rings) for (let i = 1; i < p.length; i += 2) { y0 = Math.min(y0, p[i]); y1 = Math.max(y1, p[i]); }
+  y0 = Math.max(0, Math.ceil(y0)); y1 = Math.min(WS - 1, Math.floor(y1)); const xs = [];
+  for (let y = y0; y <= y1; y++) {
+    xs.length = 0; const yc = y + 0.5;
+    for (const p of rings) for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) { const ya = p[j + 1], yb = p[i + 1]; if ((ya > yc) !== (yb > yc)) xs.push(p[j] + (yc - ya) / (yb - ya) * (p[i] - p[j])); }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) { const a = Math.max(0, Math.round(xs[k])), b = Math.min(WS - 1, Math.round(xs[k + 1]) - 1), row = y * WS; for (let x = a; x <= b; x++) if (!only || only.has(Lb[row + x])) Lb[row + x] = v; }
+  }
+}
+// sea from coastlines: OSM draws land on the left of a coastline, so flood the right-hand side
+function osmSea(Lb, coast) {
+  const BAR = 250; for (const p of coast) osmLine(Lb, p, 3, BAR);
+  const flood = side => {
+    const st = []; let n = 0;
+    for (const p of coast) osmWalk(p, 6, (x, y, dx, dy) => { const sx = Math.round(x - dy * 4 * side), sy = Math.round(y + dx * 4 * side); if (sx >= 0 && sy >= 0 && sx < WS && sy < WS && Lb[sy * WS + sx] === 0) st.push(sy * WS + sx); });
+    while (st.length) { const i = st.pop(); if (Lb[i] !== 0) continue; Lb[i] = L_.WATER; n++; const x = i % WS; if (x > 0) st.push(i - 1); if (x < WS - 1) st.push(i + 1); if (i >= WS) st.push(i - WS); if (i < WS * (WS - 1)) st.push(i + WS); }
+    return n;
+  };
+  let n = flood(1);
+  if (n > WS * WS * 0.93) { for (let i = 0; i < Lb.length; i++) if (Lb[i] === L_.WATER) Lb[i] = 0; n = flood(-1); if (n > WS * WS * 0.93) for (let i = 0; i < Lb.length; i++) if (Lb[i] === L_.WATER) Lb[i] = 0; }
+  for (let i = 0; i < Lb.length; i++) if (Lb[i] === BAR) Lb[i] = 0;
 }
 function osmDisc(Lb, cx, cy, r, v, only) { const r2 = r * r; for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(WS - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(WS - 1, Math.ceil(cx + r)); x++) { const dx = x + 0.5 - cx, dy = y + 0.5 - cy; if (dx * dx + dy * dy <= r2 && (!only || only.has(Lb[y * WS + x]))) Lb[y * WS + x] = v; } }
 function osmLine(Lb, p, w, v, only, caps = true) { // thick polyline = quads + round joints
@@ -129,7 +203,10 @@ function buildWorldOSM(reg, d) {
   // ---- land ----
   const order = ['resid', 'scrub', 'sand', 'farm', 'park', 'wood', 'school', 'paved', 'pitch', 'water', 'pool'];
   const LV = { resid: L_.LAWN, scrub: L_.SCRUB, sand: L_.SAND, farm: L_.FARM, park: L_.PARK, wood: L_.WOOD, school: L_.PAVED, paved: L_.PAVED, pitch: L_.PITCH, water: L_.WATER, pool: L_.POOL };
+  if (d.coast && d.coast.length) osmSea(Lb, d.coast);
   for (const cat of order) for (const [c, p] of d.areas) if (c === cat) osmFillPoly(Lb, p, LV[cat]);
+  for (const [c, rings] of (d.multi || [])) if (c !== 'water') osmFillRings(Lb, rings, LV[c]);
+  for (const [c, rings] of (d.multi || [])) if (c === 'water') osmFillRings(Lb, rings, L_.WATER);
   for (const [w, p] of d.lines) osmLine(Lb, p, w, L_.WATER);
   // ---- roads: sidewalks, then asphalt, then lane marks; bridges last ----
   const walkable = new Set([L_.BASE, L_.LAWN, L_.SCRUB, L_.SAND, L_.PARK, L_.WOOD, L_.FARM, L_.PAVED, L_.YARD]);
@@ -171,7 +248,7 @@ function buildWorldOSM(reg, d) {
   const [g0, g1, g2] = R.ground;
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const T = c => c.map(hex);
-  const WCOL = T(['#2a4a7a', '#3c64a0', '#1e3a66']);
+  const ws = K.wstyle, WCOL = T(ws === 'ice' ? ['#b4c8e2', '#d4e2f2', '#96aecb'] : ws === 'harbour' || ws === 'sea' ? ['#1e4a7e', '#2e62a0', '#163a68'] : ws === 'canal' ? ['#22405e', '#2e5274', '#1a3450'] : ['#2a4a7a', '#3c64a0', '#1e3a66']);
   const PAL = [];
   PAL[L_.BASE] = [g0, g1, g2];
   PAL[L_.LAWN] = snowyLand ? T(['#dfe7f4', '#c9d5ea', '#b8c8a8']) : deserty ? T(['#c8b088', '#b49a74', '#a08a6a']) : T(['#5a8a46', '#4e7a3e', '#6a9a52']);
@@ -209,7 +286,8 @@ function buildWorldOSM(reg, d) {
   }
   gctx.putImageData(id, 0, 0);
   // ---- things that stand up ----
-  const free = (x, y, r = 3) => { for (const [ox, oy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const v = osmLbl(x + ox, y + oy); if (v < 0 || !(v === L_.BASE || v === L_.LAWN || v === L_.PARK || v === L_.WOOD || v === L_.SCRUB || v === L_.SAND || v === L_.YARD || v === L_.FARM)) return false; } return true; };
+  const RES = []; // spots reserved for the region's landmark
+  const free = (x, y, r = 3) => { for (const [qx, qy, qr] of RES) if (Math.hypot(x - qx, y - qy) < qr) return false; for (const [ox, oy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const v = osmLbl(x + ox, y + oy); if (v < 0 || !(v === L_.BASE || v === L_.LAWN || v === L_.PARK || v === L_.WOOD || v === L_.SCRUB || v === L_.SAND || v === L_.YARD || v === L_.FARM)) return false; } return true; };
   const tree = () => R.trees[rnd() * R.trees.length | 0];
   const grid = new Map(), gk = (x, y) => (x >> 5) + ',' + (y >> 5);
   for (const q of OSM_ROADPTS) { const k = gk(q[0], q[1]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }
@@ -229,6 +307,7 @@ function buildWorldOSM(reg, d) {
     } else if (m.kind === 'apt') put(R.tall || 'apartment', m.cx, m.cy, (Math.round(osmAxis(m.p) / H) * H), 22);
     else put(R.talls ? R.talls[rnd() * R.talls.length | 0] : (R.tall || 'apartment'), m.cx, m.cy, Math.round(osmAxis(m.p) / H) * H, 22);
   }
+  osmLandmarks(put, free, RES);
   for (const r of rooftops.filter(r => r.aM > 700).sort(() => rnd() - 0.5).slice(0, 3)) searchlights.push({ x: r.cx, y: r.cy, a: rnd() * TAU, sp: rr(0.4, 0.8) * (rnd() < .5 ? -1 : 1), ph: rnd() * 10 });
   for (const t of d.trees) if (free(t[0], t[1], 2)) put(tree(), t[0], t[1], rnd() * TAU, 7);
   for (const [c, p] of d.areas) { // trees in parks and woods
@@ -279,4 +358,33 @@ function osmCarStep(c, dt) {
   c.x = x + ox; c.y = y + oy; c.h = h;
 }
 // test hook: feed an Overpass response directly (used by the offline test harness)
-window.__osmInject = (j, lat, lon) => { OSM.key = osmKey(lat, lon); OSM.lat = lat; OSM.lon = lon; OSM.data = osmCompact(j, lat, lon); OSM.state = 'ready'; return { roads: OSM.data.roads.length, bldg: OSM.data.bldg.length, usable: osmUsable(OSM.data) }; };
+window.__osmInject = (j, lat, lon, asLat = lat, asLon = lon) => { const d = osmCompact(j, lat, lon); OSMC[osmKey(asLat, asLon)] = { state: 'ready', data: d, lat: asLat, lon: asLon }; osmSync(); return { roads: d.roads.length, bldg: d.bldg.length, coast: d.coast.length, multi: d.multi.length, usable: osmUsable(d) }; };
+
+// each region keeps its signature landmark, set on a real open spot (a park, a square, a car park) near the middle
+function osmLandmarks(put, free, RES) {
+  const kit = R.kit; if (R.home) return;
+  const openL = v => v === L_.PARK || v === L_.LAWN || v === L_.PAVED || v === L_.BASE || v === L_.SCRUB || v === L_.SAND || v === L_.PITCH || v === L_.WALK || v === L_.FOOT;
+  const spot = (r, nearWater = false, avoid = []) => {
+    let best = null, bs = -Infinity;
+    for (let y = 120; y < WS - 120; y += 24) for (let x = 120; x < WS - 120; x += 24) {
+      if (avoid.some(([ax, ay, ar]) => Math.hypot(x - ax, y - ay) < ar + r)) continue;
+      let ok = 0, tot = 0; for (let a = 0; a < 16; a++) for (const f of [0.35, 0.7, 1]) { tot++; if (openL(osmLbl(x + Math.cos(a / 16 * TAU) * r * f, y + Math.sin(a / 16 * TAU) * r * f))) ok++; }
+      if (!openL(osmLbl(x, y))) continue;
+      if (statics.some(o => (o.house || o.r > 15) && Math.hypot(o.x - x, o.y - y) < r)) continue;
+      let sc = ok / tot - Math.hypot(x - WS / 2, y - WS / 2) / WS * 0.6;
+      if (nearWater) { let w = 0; for (let a = 0; a < 12; a++) if (osmLbl(x + Math.cos(a / 12 * TAU) * (r + 30), y + Math.sin(a / 12 * TAU) * (r + 30)) === L_.WATER) w++; sc += w / 12 * 0.6; }
+      if (sc > bs) { bs = sc; best = [x, y]; }
+    }
+    if (best) { RES.push([best[0], best[1], r]); for (let i = statics.length - 1; i >= 0; i--) { const o = statics[i]; if (!o.house && Math.hypot(o.x - best[0], o.y - best[1]) < r) statics.splice(i, 1); } }
+    return best;
+  };
+  if (kit === 'tokyo') { const s = spot(72); if (s) { const [cx, cy] = s; put('pagoda', cx, cy - 10, 0, 26); put('torii', cx, cy + 58, H, 10); put('torii', cx, cy + 36, H, 10); for (const [dx, dy] of [[-50, -46], [50, -46], [-50, 24], [50, 24], [-28, 62], [28, 62]]) put('cherry', cx + dx, cy + dy, rnd() * TAU, 8); } }
+  if (kit === 'sydney') { const s = spot(50, true); if (s) { const [cx, cy] = s; put('opera', cx, cy, -H, 30); for (let i = 0; i < 3; i++) put('palm', cx - 44 + i * 44, cy + 44, rnd() * TAU, 8); } }
+  if (kit === 'prague') {
+    const s = spot(80); if (s) { const [cx, cy] = s; put('xmas_tree', cx, cy, 0, 16); put('fountain', cx + 40, cy - 40, 0, 10); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; put(i & 1 ? 'stall_a' : 'stall_b', cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, a + Math.PI - H, 9); } }
+    const c2 = spot(46, false, RES.slice()); if (c2) put('cathedral', c2[0], c2[1], H, 34);
+  }
+  if (kit === 'rio') for (let i = 0; i < 3; i++) { const s = spot(36, false, RES.slice()); if (s) { put('favela', s[0], s[1], (rnd() * 4 | 0) * H, 26); put('palm', s[0] + 30, s[1] + 26, 0, 7); } }
+  if (kit === 'chicago') { const s = spot(40); if (s) put('xmas_tree', s[0], s[1], 0, 16); }
+  if (kit === 'lapland') for (let i = 0; i < 2; i++) { const s = spot(40, false, RES.slice()); if (s) { put('kota', s[0], s[1], rnd() * TAU, 14); for (let k = 0; k < 3; k++) put('deer', s[0] + rr(-30, 30), s[1] + rr(-30, 30), rnd() * TAU, 6); } }
+}

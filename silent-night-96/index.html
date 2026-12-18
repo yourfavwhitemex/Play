@@ -324,7 +324,8 @@ function editTown() {
 }
 function cycleLook() { PICK.look = LOOKS[(LOOKS.indexOf(PICK.look) + 1) % LOOKS.length]; savePick(); refreshHome(); sfx('drop', 0.5); }
 let TOUR = [];
-function planTour() {
+function planTour() { planTourInner(); if (typeof osmFetchTour === 'function') osmFetchTour(TOUR); }
+function planTourInner() {
   // after home, follow midnight west around the globe; skip stops too close to home
   const near = r => Math.hypot(r.lat - HOME.lat, (((r.lon - HOME.lon) % 360 + 540) % 360 - 180) * Math.cos(HOME.lat * Math.PI / 180)) < 18;
   const west = r => ((HOME.lon - r.lon) % 360 + 360) % 360;
@@ -507,7 +508,7 @@ function waterAt(x, y) {
 }
 function buildWorld(reg) {
   OSMW = null; OSM.on = false;
-  if (reg.home && OSM.state === 'ready' && OSM.key === osmKey(HOME.lat, HOME.lon) && osmUsable(OSM.data)) { buildWorldOSM(reg, OSM.data); return; }
+  { const od = osmFor(reg); if (od && osmUsable(od)) { buildWorldOSM(reg, od); return; } } // real map for this stop, if it's downloaded
   R = reg; seed = 1996 + [...reg.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) * 7;
   gDirty = true; gData = null;
   K = KITS[R.kit] || {}; waterSet = new Set((K.water || []).map(c => c[0] + ',' + c[1])); bridges = []; cars = []; train = null; tumbles = [];
@@ -1494,7 +1495,17 @@ function drawEnding() {
 let gData = null, gDirty = true, gAge = -9;
 try { S.view = localStorage.getItem('sn96_view') || 'overhead'; } catch (e) { S.view = 'overhead'; }
 const cockpitOn = () => S.view === 'cockpit' && (S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 3));
-function toggleView() { S.view = S.view === 'cockpit' ? 'overhead' : 'cockpit'; try { localStorage.setItem('sn96_view', S.view); } catch (e) {} sfx('drop', 0.5, 1.3); msg(S.view === 'cockpit' ? 'COCKPIT VIEW' : 'OVERHEAD VIEW', P.x, P.y, '#cfe0ff'); }
+// camera crane between the two views: 0 = cockpit, 1 = overhead; switching flies the camera instead of cutting
+function crane() {
+  if (!(S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 3))) return 1;
+  const tr = S.camTr; if (!tr) return S.view === 'cockpit' ? 0 : 1;
+  const k = clamp(tr.t / tr.T, 0, 1), e = k * k * (3 - 2 * k); return tr.to === 'overhead' ? e : 1 - e;
+}
+function toggleView() {
+  const from = crane(); S.view = S.view === 'cockpit' ? 'overhead' : 'cockpit';
+  const to = S.view === 'cockpit' ? 0 : 1; S.camTr = { to: S.view, t: 0, T: 0.95 };
+  if (S.camTr && Math.abs(from - to) < 1) { const rem = Math.abs(from - to); S.camTr.t = S.camTr.T * (1 - rem); } // reverse mid-flight smoothly
+  sfx('boost', 0.35, S.view === 'cockpit' ? 0.8 : 1.25); try { localStorage.setItem('sn96_view', S.view); } catch (e) {} }
 const SQS = 0.32, cockCan = document.createElement('canvas'), cockCtx = cockCan.getContext('2d'); let cockImg = null;
 const ckLo = document.createElement('canvas'), ckLoCtx = ckLo.getContext('2d'); // low-res scanline ground
 const STARS = Array.from({ length: 90 }, (_, i) => ({ az: (i * 2.399) % TAU, el: 0.04 + ((i * 0.618) % 1) * 0.55, b: i % 5 === 0 }));
@@ -1504,32 +1515,38 @@ function cproj(x, y, alt) {
   const lx = dx * CK.rx + dy * CK.ry, s2 = CK.F / z;
   return [CK.cx + lx * s2, CK.hy + (CK.E - alt) * s2, s2, z];
 }
-function renderCockpit() {
+let CKSQ = SQS, CK_TEAM = 1;
+function renderCockpit(k = 0) {
   const t = S.t, g = cockCtx;
   if (cockCan.width !== VW * HD || cockCan.height !== VH * HD) { cockCan.width = VW * HD; cockCan.height = VH * HD; cockImg = null; }
   g.imageSmoothingEnabled = false; g.setTransform(HD, 0, 0, HD, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  const E = PA() + Math.sin(t * 3) * 1.2 - (P.altD || 0), F = Math.round(VW * 0.85), hy = Math.round(VH * 0.38);
-  CK = { x: P.x, y: P.y, fx: Math.cos(P.h), fy: Math.sin(P.h), rx: -Math.sin(P.h), ry: Math.cos(P.h), E, F, hy, cx: VW / 2 };
+  // k > 0: the crane shot - pull back behind the sleigh, rise, and tip the camera down toward the overhead view
+  // the end of the move is aimed so Santa lands right where the overhead view draws him
+  const F = Math.round(VW * 0.85), hyEnd = VH * 0.38 - VH * 1.05, backEnd = 380 * F / Math.max(60, anchorY - ALT - hyEnd);
+  const back = backEnd * Math.pow(k, 0.8), E = PA() + Math.sin(t * 3) * 1.2 - (P.altD || 0) + 380 * Math.pow(k, 1.5), hy = Math.round(VH * 0.38 - k * VH * 1.05);
+  CK_TEAM = backEnd / F;
+  CKSQ = k < 0.3 ? SQS : k < 0.6 ? 0.5 : SQ; // stacks seen from higher up as the camera tips down
+  CK = { x: P.x - Math.cos(P.h) * back, y: P.y - Math.sin(P.h) * back, fx: Math.cos(P.h), fy: Math.sin(P.h), rx: -Math.sin(P.h), ry: Math.cos(P.h), E, F, hy, cx: VW / 2 };
   const dk = R.dark, hor = [dk[0] + 40, dk[1] + 36, dk[2] + 50];
   // sky in hard bands, darkest at the top
   const nb = 7; for (let i = 0; i < nb; i++) { const k = i / (nb - 1); g.fillStyle = rgb([dk[0] * 0.5 + (hor[0] - dk[0] * 0.5) * k | 0, dk[1] * 0.5 + (hor[1] - dk[1] * 0.5) * k | 0, dk[2] * 0.5 + (hor[2] - dk[2] * 0.5) * k | 0]); g.fillRect(0, Math.floor(hy * i / nb), VW, Math.ceil(hy / nb) + 1); }
   // ground, one scanline at a time
   if (!gData || (gDirty && t - gAge > 0.6)) { gData = gctx.getImageData(0, 0, WS, WS).data; gDirty = false; gAge = t; }
-  const rows = VH - hy; if (!cockImg || cockImg.height !== rows) cockImg = new ImageData(VW, rows);
+  const y0r = Math.max(0, -hy), rows = VH - Math.max(0, hy); if (!cockImg || cockImg.height !== rows) cockImg = new ImageData(VW, rows);
   const d = cockImg.data, out = R.ground[0], sea = K.out === 'east', seaC = [26, 74, 122];
-  for (let y = 0; y < rows; y++) {
+  for (let yy = 0; yy < rows; yy++) { const y = yy + y0r;
     const dz = E * F / (y + 0.5), fog = Math.min(1, dz / 620), lit = dz < 110 ? 0.62 + (1 - dz / 110) * 0.38 : 0.62;
-    const sx = dz / F * CK.rx, sy = dz / F * CK.ry; let wx = P.x + CK.fx * dz - sx * VW / 2, wy = P.y + CK.fy * dz - sy * VW / 2;
+    const sx = dz / F * CK.rx, sy = dz / F * CK.ry; let wx = CK.x + CK.fx * dz - sx * VW / 2, wy = CK.y + CK.fy * dz - sy * VW / 2;
     for (let x = 0; x < VW; x++, wx += sx, wy += sy) {
       let r, gg, b;
       if (wx >= 0 && wy >= 0 && wx < WS && wy < WS) { const i = ((wy | 0) * WS + (wx | 0)) * 4; r = gData[i]; gg = gData[i + 1]; b = gData[i + 2]; }
       else if (sea && wx >= WS) { r = seaC[0]; gg = seaC[1]; b = seaC[2]; } else { r = out[0]; gg = out[1]; b = out[2]; }
-      const o = (y * VW + x) * 4;
+      const o = (yy * VW + x) * 4;
       d[o] = (r * lit) * (1 - fog) + hor[0] * fog; d[o + 1] = (gg * lit) * (1 - fog) + hor[1] * fog; d[o + 2] = (b * lit) * (1 - fog) + hor[2] * fog; d[o + 3] = 255;
     }
   }
   if (ckLo.width !== VW || ckLo.height !== rows) { ckLo.width = VW; ckLo.height = rows; }
-  ckLoCtx.putImageData(cockImg, 0, 0); g.drawImage(ckLo, 0, hy, VW, rows);
+  ckLoCtx.putImageData(cockImg, 0, 0); g.drawImage(ckLo, 0, Math.max(0, hy), VW, rows);
   // world objects, far to near
   const items = [], emis = [];
   const maxZ = 640;
@@ -1537,7 +1554,7 @@ function renderCockpit() {
     const pr = cproj(x, y, alt); if (!pr) return; const [sx, sy, sc, z] = pr; if (z > maxZ || sc > 7) return;
     if (sx < -80 * sc - 40 || sx > VW + 80 * sc + 40) return;
     items.push({ z, draw: () => {
-      const b = bake(name, angIdx(h - P.h - Math.PI), SQS), w = b.w * sc, h2 = b.h * sc;
+      const b = bake(name, angIdx(h - P.h - Math.PI), CKSQ), w = b.w * sc, h2 = b.h * sc;
       g.globalAlpha = 1 - Math.min(1, z / maxZ) * 0.7;
       g.drawImage(b.c, rp(sx - b.ax * sc), rp(sy - b.ay * sc), rp(w), rp(h2)); g.globalAlpha = 1;
       if (b.e) emis.push([b, sx, sy, sc, z]);
@@ -1588,15 +1605,19 @@ function renderCockpit() {
     if (bossAim() && Math.floor(t * 8) % 2) textC('DROP ON IT!', VW / 2, hy + 20, '#ff6a5a', 1, '#0b0a14', g);
   }
   for (const m of S.msgs) { const pr = cproj(m.x, m.y, m.alt + 20); if (pr && (m.life > 0.15 || Math.floor(t * 20) % 2)) textC(m.t, pr[0], pr[1], m.col, 1, '#0b0a14', g); }
+  if (k > 0.12 && TEAM.im && !P.boomed) { // the camera has pulled out far enough to see Santa's team
+    const pr = cproj(P.x, P.y, PA() - (P.altD || 0)); if (pr) { g.globalAlpha = clamp((k - 0.12) / 0.2, 0, 1); drawTeam(g, Math.PI, pr[0], pr[1] - 4 * pr[2] * CK_TEAM, clamp(pr[2] * CK_TEAM, 0.4, 1.6), Math.floor(t * (P.boosting ? 14 : 10)), P.roll * 0.16); g.globalAlpha = 1; }
+  }
   // put the world on screen, banked into turns
   ctx.save(); ctx.imageSmoothingEnabled = false;
   const lk = loopK(); // the loop: nose up, over the top (world upside down), back down
-  ctx.translate(VW / 2 + shX, hy + shY + (P.pitch || 0) * 14 + (lk ? Math.sin(Math.PI * lk) * VH * 0.35 : 0)); ctx.rotate(-P.roll * 0.14 + (lk ? TAU * lk : 0)); ctx.scale(1.14, 1.14);
+  ctx.translate(VW / 2 + shX, hy + shY + (P.pitch || 0) * 14 * (1 - k) + (lk ? Math.sin(Math.PI * lk) * VH * 0.35 : 0)); ctx.rotate((-P.roll * 0.14 + (lk ? TAU * lk : 0)) * (1 - k)); ctx.scale(1.14 - 0.14 * k, 1.14 - 0.14 * k);
   ctx.drawImage(cockCan, -VW / 2, -hy, VW, VH); ctx.restore();
   if (P.inv > 0 && !P.dead && Math.floor(t * 10) % 2) { ctx.fillStyle = 'rgba(255,80,80,0.12)'; ctx.fillRect(0, 0, VW, VH); }
 }
 function addGlowTo(g, col, x, y, r, a) { r = Math.max(2, Math.round(r)); g.globalAlpha = a; g.drawImage(glowSprite(col, r), rp(x - r), rp(y - r), r * 2, r * 2); g.globalAlpha = 1; }
 // the sleigh's front: reindeer ahead, reins, and a dashboard of live pixel instruments
+let DASH_MOVING = false;
 function drawDash() {
   const t = S.t, touch = 'ontouchstart' in window, dashH = Math.round(Math.min(VH * 0.22, 64)), top = VH - dashH;
   const gal = Math.floor(t * (P.boosting ? 14 : 9)) % 4, bob = [0, 1, 0, -1][gal];
@@ -1657,9 +1678,11 @@ function drawDash() {
   const bw = Math.round(VW * 0.26), bx = Math.round(VW / 2 - bw / 2), by = top + 3;
   if (!touch || true) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = '#1a2a4a'; ctx.fillRect(bx, by, bw, 3); ctx.fillStyle = P.boosting ? '#8ad0ff' : '#3a8ad8'; ctx.fillRect(bx, by, Math.round(bw * P.boost), 3); }
   for (let i = 0; i < flareCap(); i++) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bx - 8 - i * 6, by - 1, 5, 5); ctx.fillStyle = i < P.flares ? '#ffb04a' : '#3a3040'; ctx.fillRect(bx - 7 - i * 6, by, 3, 3); }
+  if (!DASH_MOVING) {
   text('GIFTS ' + (S.targets - S.left) + '/' + S.targets, 4, 22, '#7dff9a');
   text('COOKIES ' + S.cookies, 4, 30, '#ffe9c0');
   if (S.combo > 1 && S.comboT > 0) text('COMBO X' + S.combo, 4, 39, '#ffd24a');
+  }
 }
 
 /* ---------------- MexGaming splash ---------------- */
@@ -1769,16 +1792,9 @@ function drawStack(name, wx, wy, worldH, alt = 0) {
   return { b, sx, sy, alt };
 }
 
-function render() {
+const craneCan = document.createElement('canvas'), craneCtx = craneCan.getContext('2d');
+function renderOverhead() {
   const t = S.t;
-  shX = S.shake ? rr(-S.shake, S.shake) : 0; shY = S.shake ? rr(-S.shake, S.shake) : 0;
-  anchorX = VW / 2; anchorY = Math.round(VH * (S.mode === 'title' || S.mode === 'over' ? 0.55 : 0.68));
-  phi = -Math.PI / 2 - cam.a; cphi = Math.cos(phi); sphi = Math.sin(phi);
-  ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#0d1024'; ctx.fillRect(0, 0, VW, VH);
-  if (S.mode === 'splash') { drawSplash(); return; }
-  const playing = S.mode === 'play' || S.mode === 'clear' || S.mode === 'pause';
-  if (cockpitOn()) renderCockpit(); else {
   // ground plane
   ctx.setTransform(HD, 0, 0, HD, HD * (anchorX + shX), HD * (anchorY + shY)); ctx.scale(1, SQ); ctx.rotate(phi); ctx.translate(-cam.x, -cam.y);
   ctx.fillStyle = snowPat; ctx.fillRect(cam.x - 900, cam.y - 900, 1800, 1800);
@@ -1902,6 +1918,29 @@ function render() {
 
   // floating messages
   for (const m of S.msgs) { const [sx, sy] = proj(m.x, m.y); if (m.life > 0.15 || Math.floor(t * 20) % 2) textC(m.t, sx, sy - m.alt - 18, m.col); }
+  }
+function render() {
+  const t = S.t;
+  shX = S.shake ? rr(-S.shake, S.shake) : 0; shY = S.shake ? rr(-S.shake, S.shake) : 0;
+  anchorX = VW / 2; anchorY = Math.round(VH * (S.mode === 'title' || S.mode === 'over' ? 0.55 : 0.68));
+  phi = -Math.PI / 2 - cam.a; cphi = Math.cos(phi); sphi = Math.sin(phi);
+  ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#0d1024'; ctx.fillRect(0, 0, VW, VH);
+  if (S.mode === 'splash') { drawSplash(); return; }
+  const playing = S.mode === 'play' || S.mode === 'clear' || S.mode === 'pause';
+  const kc = crane();
+  if (kc <= 0.001) renderCockpit(0);
+  else if (kc >= 0.999) renderOverhead();
+  else { // mid-crane: the cockpit camera flies up; the overhead view fades in as it arrives
+    renderCockpit(Math.min(1, kc / 0.97));
+    const f = clamp((kc - 0.62) / 0.36, 0, 1);
+    if (f > 0) {
+      if (craneCan.width !== cv.width || craneCan.height !== cv.height) { craneCan.width = cv.width; craneCan.height = cv.height; }
+      craneCtx.globalCompositeOperation = 'copy'; craneCtx.drawImage(cv, 0, 0); craneCtx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.fillStyle = '#0d1024'; ctx.fillRect(0, 0, VW, VH);
+      renderOverhead();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - f; ctx.drawImage(craneCan, 0, 0); ctx.globalAlpha = 1; ctx.setTransform(HD, 0, 0, HD, 0, 0);
+    }
   }
   if (playing || S.mode === 'clear') { drawSakuga(false); drawSakuga(true); }
   // weather (screen space): snow, rain or fireflies per region
@@ -2228,7 +2267,7 @@ function drawButton(b, active) {
 }
 function drawHUD() {
   const ck = cockpitOn();
-  if (ck) drawDash();
+  { const kc = crane(); if (kc < 0.6) { DASH_MOVING = kc > 0; ctx.save(); ctx.translate(0, Math.round(Math.min(1, kc / 0.45) * VH * 0.45)); drawDash(); ctx.restore(); DASH_MOVING = false; } }
   // off-screen pointers
   if (!ck) {
   const tg = houses.filter(h => h.target).sort((a, b) => dist(a, P) - dist(b, P));
@@ -2252,7 +2291,7 @@ function drawHUD() {
   text('COOKIES ' + S.cookies, bx0 + 36, 30, '#ffe9c0');
   }
   if (S.combo > 1 && S.comboT > 0) text('COMBO X' + S.combo, 4, 39, '#ffd24a');
-  if (OSM.on && R === HOME && (S.mode === 'play' || S.mode === 'pause')) { // map credit while flying your real town
+  if (OSM.on && (S.mode === 'play' || S.mode === 'pause')) { // map credit while flying a real town
     const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; }
   // altimeter: low = under the radar, high = above the searchlights
   if (S.mode === 'play' || S.mode === 'pause') {
@@ -2364,6 +2403,7 @@ function frame(ts) {
   // auto quality: sustained slow frames while flying -> step the detail down (3x -> 2x -> classic)
   if (S.mode === 'play' && raw < 0.2) { PERF.ema += (raw - PERF.ema) * 0.05; PERF.slow = PERF.ema > 0.026 ? PERF.slow + raw : 0; if (PERF.slow > 2.5 && HD > 1) { QMAX = HD - 1; PERF.slow = 0; PERF.ema = 0.016; resize(); } }
   BK.n = 0; BK.budget = S.mode === 'play' ? 5 : 40;
+  if (S.camTr && S.mode !== 'pause') { S.camTr.t += dt; if (S.camTr.t >= S.camTr.T) S.camTr = null; }
   update(dt); if (S.mode !== 'pause') updateSakuga(dt); render();
   requestAnimationFrame(frame);
 }

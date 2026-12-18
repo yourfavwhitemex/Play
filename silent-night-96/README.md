@@ -44,6 +44,9 @@ The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). T
 - **Universal Transition Shader** recipes ([cashew-olddew/Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader), CC0): star iris, diamond-grid sweep and clock wipe.
 
 ### Real streets
-Your home night is built from your real neighborhood: roads, sidewalks, house footprints (which become 3D-stacked homes with chimneys), bigger buildings, parks, water, pools and paths. The data comes live from the Overpass API and is drawn in the game's pixel style by `osm_town.js`; tanks patrol and cars drive the real roads. If an area has too little map data, or the map can't load, the classic generated town is used instead.
+Every stop is a real place. Your home night is your own neighborhood, and the world tour flies over real neighborhoods in Rovaniemi, Tokyo (Setagaya), Sydney (Balmain), Prague (Malá Strana), Rio (Copacabana) and Chicago (Lincoln Park). Each is built from roads, sidewalks, house footprints (which become 3D-stacked homes with chimneys), bigger buildings, parks, water, pools and paths. Coastlines become sea and harbors, each region keeps its landmark on a real open spot, and stops download one at a time in the background and stay saved on your device. The data comes live from the Overpass API and is drawn in the game's pixel style by `osm_town.js`; tanks patrol and cars drive the real roads. If an area has too little map data, or the map can't load, the classic generated town is used instead.
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL).
+
+### Camera crane
+Tapping CAM doesn't cut between views. The camera flies: out of the cockpit, back and up behind the team while the dashboard drops away, tipping down into the overhead view (and swooping back down the other way).
