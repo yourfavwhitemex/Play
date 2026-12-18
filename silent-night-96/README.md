@@ -50,3 +50,9 @@ Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributor
 
 ### Camera crane
 Tapping CAM doesn't cut between views. The camera flies: out of the cockpit, back and up behind the team while the dashboard drops away, tipping down into the overhead view (and swooping back down the other way).
+
+### Version 2: app, tutorial, progression
+- **Install it:** add to the home screen for a full-screen, offline app (manifest + service worker). It respects the notch and home bar, and keeps the screen awake while you fly.
+- **Fast loading:** every model is packed into one atlas, with a real loading bar.
+- **Guided first night:** steer, find a house, drop, climb, flare, loop and switch cameras, one step at a time. Practice missiles can't hurt you, and you can skip.
+- **Progression:** stars and XP after every night. Levels unlock sleigh paint jobs and trails in the GARAGE, plus 12 TROPHIES and a DAILY RUN (one seeded stop with two twists, plus a streak).

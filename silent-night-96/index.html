@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SILENT NIGHT '96</title>
 <meta name="description" content="Deliver presents from your own town around the world before sunrise, in sprite-stacked late-'90s pixel art. A MexGaming game.">
 <meta property="og:title" content="SILENT NIGHT '96">
@@ -10,7 +10,11 @@
 <meta property="og:image" content="https://play.victorianuestra.com/silent-night-96/og-image.png">
 <meta property="og:url" content="https://play.victorianuestra.com/silent-night-96/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SILENT NIGHT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d1030">
@@ -18,13 +22,16 @@
 <style>
   html,body{margin:0;height:100%;background:#05060f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;image-rendering:crisp-edges}
+  #safe{position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <canvas id="c"></canvas>
 <script src="pixelfx.js"></script>
 <script src="sakuga_port.js"></script>
 <script src="osm_town.js"></script>
+<script src="progression.js"></script>
 <script>
 /* SILENT NIGHT '96
    Fake-3D sprite stacks sculpted with the sprite-stacking skill (github.com/danielwh2/sprite-stacking, MIT, Daniel White):
@@ -40,7 +47,7 @@ const AZ_LO = -22, AZ_HI = 40, LOOP_T = 1.05; // altitude range around cruise, l
 const SQ = 0.75, N_ANG = 72, ALT = 46, WS = 1536, BS = 192, ROAD = 30;
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let VW = 240, VH = 400, SCALE = 4;
+let VW = 240, VH = 400, SCALE = 4; let SAFE = { t: 0, r: 0, b: 0, l: 0 };
 let QMAX = 3; // auto quality cap: drops to 2, then 1 (classic) if a device can't keep up
 let HD = 2; // 32-bit pass: real pixels per game pixel (2, or 3 when the screen scale is 3); UI stays chunky
 const rp = v => Math.round(v * HD) / HD; // snap to a real (half-logical) pixel
@@ -56,6 +63,10 @@ function resize() {
   cv.style.width = (VW * SCALE / dpr) + 'px'; cv.style.height = (VH * SCALE / dpr) + 'px';
   lightC.width = VW; lightC.height = VH;
   ctx.imageSmoothingEnabled = false; lctx.imageSmoothingEnabled = false;
+  { // safe areas (notch, home bar) in game pixels
+    const sd = document.getElementById('safe'), cs = sd ? getComputedStyle(sd) : null, f = dpr / SCALE, px = v => Math.ceil((parseFloat(v) || 0) * f);
+    SAFE = cs ? { t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft) } : { t: 0, r: 0, b: 0, l: 0 };
+  }
   layoutButtons();
 }
 
@@ -92,8 +103,8 @@ const textC = (s, cx, y, col, k = 1, sh) => text(s, cx - textW(String(s), k) / 2
 /* ---------------- sprite stacks ---------------- */
 let MODELS = null; const IMG = {}; var BAKE = new Map();
 const TEAMS = {}, DEERS = {}, ANIMS = {}; // keyed by HD
-const ANIM = { get im() { return (ANIMS[HD] || ANIMS[2] || {}).im; }, get m() { return (ANIMS[HD] || ANIMS[2]).m; } };
-const TEAM = { get im() { return (TEAMS[HD] || TEAMS[2] || {}).im; }, get m() { return (TEAMS[HD] || TEAMS[2]).m; } };
+const ANIM = { get im() { return skinned((ANIMS[HD] || ANIMS[2] || {}).im); }, get m() { return (ANIMS[HD] || ANIMS[2]).m; } };
+const TEAM = { get im() { return skinned((TEAMS[HD] || TEAMS[2] || {}).im); }, get m() { return (TEAMS[HD] || TEAMS[2]).m; } };
 const DEER = { get im() { return (DEERS[HD] || DEERS[2] || {}).im; }, get m() { return (DEERS[HD] || DEERS[2]).m; } };
 async function loadTeam() {
   // hand-drawn 8-direction Santa team (4-frame gallop) + rear-view reindeer for the cockpit
@@ -121,14 +132,31 @@ function drawTeam(g, a, x, y, sc = 1, fr = 0, tilt = 0, flip = 1) {
   g.save(); g.imageSmoothingEnabled = false; g.translate(rp(x), rp(y)); const rot = res + tilt; if (Math.abs(rot) > 0.01) g.rotate(rot); const kk = TEAM.m.k || 2; g.scale(sc / kk, sc / kk * flip);
   g.drawImage(TEAM.im, f[0], f[1], M.w, M.h, -Math.round(M.ax), -Math.round(M.ay), M.w, M.h); g.restore();
 }
+// loading bar: every asset that loads ticks it forward
+const LOADP = { done: 0, total: 1 };
+function loadTick(n = 1) {
+  LOADP.done += n; if (S.mode && S.mode !== 'boot') return;
+  const k = Math.min(1, LOADP.done / Math.max(1, LOADP.total)), w = Math.round(VW * 0.5), x = Math.round(VW / 2 - w / 2), y = Math.round(VH / 2 + 10);
+  ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, VW, VH);
+  textC('SILENT NIGHT', VW / 2, VH / 2 - 16, '#ff6a6a', 2); textC('LOADING ' + Math.round(k * 100) + '%', VW / 2, y - 10, '#cfe0ff');
+  ctx.fillStyle = '#0b0a14'; ctx.fillRect(x - 1, y - 1, w + 2, 6); ctx.fillStyle = '#2a2a4a'; ctx.fillRect(x, y, w, 4); ctx.fillStyle = '#ffd24a'; ctx.fillRect(x, y, Math.round(w * k), 4);
+}
 async function loadModels() {
   MODELS = await (await fetch('sprites/models.json')).json();
+  // one atlas holds every strip (2-3 downloads instead of ~190); fall back to single strips if it's missing
+  try {
+    const AT = await (await fetch('sprites/atlas.json')).json();
+    LOADP.total += AT.n;
+    const ims = await Promise.all(Array.from({ length: AT.n }, (_, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { loadTick(); res(im); }; im.onerror = rej; im.src = 'sprites/atlas_' + i + '.png'; })));
+    for (const [k, [ai, x, y]] of Object.entries(AT.at)) IMG[k] = { img: ims[ai], ox: x, oy: y };
+    return;
+  } catch (e) {}
   const jobs = [];
   for (const [k, m] of Object.entries(MODELS)) {
     for (const key of ['src', 'emi']) if (m[key]) jobs.push(new Promise((res, rej) => {
       const im = new Image(); im.onload = () => {
         if (im.width % m.w !== 0 || im.width / m.w !== m.h) console.warn('strip size mismatch', k);
-        IMG[k + (key === 'emi' ? '_e' : '')] = im; res();
+        IMG[k + (key === 'emi' ? '_e' : '')] = im; loadTick(); res();
       }; im.onerror = rej; im.src = m[key];
     }));
   }
@@ -136,10 +164,11 @@ async function loadModels() {
 }
 function stackTo(g, im, m, a, cx, cy, xoffs, sq = SQ, k = 1) {
   // k > 1: every voxel slice is drawn k times, 1 real pixel apart (smooth HD stacking)
+  const src = im.img || im, ox = im.ox || 0, oy = im.oy || 0; // atlas region or a single strip
   for (let z = 0; z < m.h; z++) for (let s = 0; s < k; s++) {
     g.setTransform(k, 0, 0, k, k * (cx + (xoffs ? xoffs(z) : 0)), k * cy - (z * k + s));
     g.scale(1, sq); g.rotate(a);
-    g.drawImage(im, z * m.w, 0, m.w, m.l, -m.w / 2, -m.l / 2, m.w, m.l);
+    g.drawImage(src, ox + z * m.w, oy, m.w, m.l, -m.w / 2, -m.l / 2, m.w, m.l);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -790,7 +819,7 @@ function newGame() {
 }
 const ASSIST = 52; // how far (world px) a drop can be off and still curve into a lit chimney
 const assistR = () => ASSIST + 18 * ((S.U && S.U.magnet) || 0);
-const flareCap = () => 3 + ((S.U && S.U.flare) || 0);
+const flareCap = () => (typeof dmod === 'function' && dmod('noflare')) ? 0 : 3 + ((S.U && S.U.flare) || 0);
 function dropAim() {
   const T = 0.66, lx = P.x + P.vx * 0.55 * T, ly = P.y + P.vy * 0.55 * T;
   let best = null, bd = assistR();
@@ -800,7 +829,8 @@ function dropAim() {
 function startNight() {
   const n = S.night;
   if (n === 1) { themeHome(); planTour(); }
-  const reg = TOUR[(n - 1) % TOUR.length];
+  const reg = S.daily ? S.daily.reg : TOUR[(n - 1) % TOUR.length];
+  const realRandom = Math.random; if (S.daily) Math.random = seeded(S.daily.seed + n); // same targets + enemies for everyone today
   if (reg !== R || n === 1) { buildWorld(reg); BAKE.clear(); }
   fetchLive(reg); applyWeather();
   P.x = BS * 4; P.y = BS * 4 + 4; P.h = -Math.PI / 2; P.sp = 95; cam = { x: P.x, y: P.y, a: P.h };
@@ -836,6 +866,15 @@ function startNight() {
   S.banner = R.name; S.bannerT = 3; S.sub = 'NIGHT ' + n + ' - ' + R.sub + ' - ' + S.targets + ' GIFTS';
   S.sub2 = W.live ? 'LIVE IN ' + R.city + ': ' + W.temp + 'F ' + W.label : ''; S.dawn = 0;
   S.irisTarget = 1;
+  Math.random = realRandom;
+  if (S.daily) {
+    if (dmod('tight')) S.time = Math.round(S.time * 0.75);
+    if (dmod('glass')) { P.maxhp = 2; P.hp = Math.min(P.hp, 2); }
+    if (dmod('noflare')) P.flares = 0;
+    if (dmod('cookies')) for (let i = 0; i < 5; i++) { const p = far(); pickups.push({ x: p.x, y: p.y, t: Math.random() * 10 }); }
+    S.sub = 'DAILY RUN - ' + S.daily.mods.map(m => m.name.split(' (')[0]).join(' + ');
+  }
+  S.nightStart = { time0: S.time, score: S.score }; S.nightHits = 0; RES.on = false;
 }
 
 /* ---------------- input ---------------- */
@@ -843,12 +882,12 @@ const keys = {};
 const input = { turn: 0, drop: false, flare: false, boost: false, loop: false };
 let joy = null; const btns = {}; const ptrBtn = {};
 function layoutButtons() {
-  const m = 6, big = Math.round(Math.min(VW, VH) * 0.2), sm = Math.round(big * 0.62);
-  btns.drop = { x: VW - m - big, y: VH - m - big, w: big, h: big, label: 'DROP', col: '#d8323c' };
-  btns.flare = { x: VW - m - big - 4 - sm, y: VH - m - sm, w: sm, h: sm, label: 'FLARE', col: '#e89a2a' };
-  btns.boost = { x: VW - m - sm, y: VH - m - big - 4 - sm, w: sm, h: sm, label: 'BOOST', col: '#3a8ad8' };
+  const m = 6 + SAFE.r, mb = 6 + SAFE.b, big = Math.round(Math.min(VW, VH) * 0.2), sm = Math.round(big * 0.62);
+  btns.drop = { x: VW - m - big, y: VH - mb - big, w: big, h: big, label: 'DROP', col: '#d8323c' };
+  btns.flare = { x: VW - m - big - 4 - sm, y: VH - mb - sm, w: sm, h: sm, label: 'FLARE', col: '#e89a2a' };
+  btns.boost = { x: VW - m - sm, y: VH - mb - big - 4 - sm, w: sm, h: sm, label: 'BOOST', col: '#3a8ad8' };
   btns.loop = { x: VW - m - sm, y: btns.boost.y - 4 - sm, w: sm, h: sm, label: 'LOOP', col: '#8a4ad8' };
-  btns.mute = { x: VW - 18, y: 22, w: 14, h: 10, label: '', col: '#333' };
+  btns.mute = { x: VW - 18 - SAFE.r, y: 22 + SAFE.t, w: 14, h: 10, label: '', col: '#333' };
   btns.cam = { x: btns.flare.x, y: btns.flare.y - 4 - sm, w: sm, h: sm, label: 'CAM', col: '#3a8a5a' }; // with the other controls
 }
 addEventListener('keydown', e => {
@@ -868,8 +907,9 @@ addEventListener('keydown', e => {
   if (S.mode === 'title' && e.code === 'KeyY') { askLocation(); return; }
   if ((e.code === 'Space' || e.code === 'Enter') && S.mode === 'title' && !PICK.asked && !isFinite(PICK.lat)) { S.askNow = true; PICK.asked = true; savePick(); return; }
   if (e.code === 'KeyS' && (S.mode === 'over' || S.mode === 'ending')) { shareRun(); return; }
-  if (e.code === 'KeyE' && S.mode === 'title' && eveInfo().isEve) { startFromMenu(true); return; }
-  if ((e.code === 'Space' || e.code === 'Enter') && (S.mode === 'title' || S.mode === 'over')) startFromMenu(S.mode === 'over' ? S.eve : false);
+  if (e.code === 'KeyE' && S.mode === 'title' && eveInfo().isEve) { S.daily = null; startFromMenu(true); return; }
+  if (S.mode === 'title' && PANEL.open) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') PANEL.open = null; return; }
+  if ((e.code === 'Space' || e.code === 'Enter') && (S.mode === 'title' || S.mode === 'over')) { S.daily = null; startFromMenu(S.mode === 'over' ? S.eve : false); }
   if (e.code === 'Space' && S.mode === 'play') input.drop = true;
   if (['KeyQ', 'KeyE', 'KeyL'].includes(e.code) && S.mode === 'play') input.loop = true;
   if (['KeyF', 'ShiftLeft', 'ShiftRight', 'KeyZ'].includes(e.code) && S.mode === 'play') input.flare = true;
@@ -883,18 +923,20 @@ cv.addEventListener('pointerdown', e => {
   if (S.mode === 'splash') { S.mode = 'title'; return; }
   if ((S.mode === 'play' || S.mode === 'pause') && inB(btns.cam, p)) { btns.cam.pressT = S.t; toggleView(); return; }
   if (S.mode === 'title' && S.askNow) { if (inB(btns.ask1, p)) { S.askNow = false; askLocation(); } else if (inB(btns.ask2, p)) { S.askNow = false; S.picker = { page: 0 }; } else if (inB(btns.ask3, p)) { S.askNow = false; } return; }
-  if (S.mode === 'title' && !S.picker && btns.eve && inB(btns.eve, p)) { startFromMenu(true); return; }
+  if (S.mode === 'title' && !S.askNow && !S.picker && progTap(p)) return;
+  if (S.mode === 'title' && !S.picker && !PANEL.open && btns.eve && inB(btns.eve, p)) { S.daily = null; startFromMenu(true); return; }
   if (S.mode === 'over' && inB(btns.share, p)) { shareRun(); return; }
   if (S.mode === 'title' && inB(btns.loc, p)) { askLocation(); return; }
   if (S.mode === 'title' && S.picker) { pickerTap(p); return; }
   if (S.mode === 'title' && inB(btns.town, p)) { S.picker = { page: 0 }; return; }
   if (S.mode === 'title' && !PICK.asked && !isFinite(PICK.lat)) { S.askNow = true; PICK.asked = true; savePick(); return; }
   if (S.mode === 'title' && inB(btns.look, p)) { cycleLook(); return; }
-  if (S.mode === 'title' || S.mode === 'over') { if (S.overT === undefined || S.overT > 1) startFromMenu(S.mode === 'over' ? S.eve : false); return; }
+  if (S.mode === 'title' || S.mode === 'over') { S.daily = null; if (S.overT === undefined || S.overT > 1) startFromMenu(S.mode === 'over' ? S.eve : false); return; }
   if (S.mode === 'shop') { shopTap(p); return; }
   if (S.mode === 'ending') { endTap(p); return; }
   if (S.mode === 'pause') { S.mode = 'play'; return; }
-  if (p.x < 26 && p.y < 34 && S.mode === 'play') { S.mode = 'pause'; return; }
+  if (TUT.on && btns.tutSkip && inB(btns.tutSkip, p) && S.mode === 'play') { tutEnd(true); return; }
+  if (p.x < 26 && p.y < 34 + SAFE.t && S.mode === 'play') { S.mode = 'pause'; return; }
   for (const k of ['drop', 'flare', 'boost', 'loop']) if (inB(btns[k], p)) {
     ptrBtn[e.pointerId] = k; if (k === 'drop') input.drop = true; if (k === 'flare') input.flare = true; if (k === 'loop') input.loop = true; btns[k].down = true; return;
   }
@@ -905,7 +947,7 @@ cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) { c
 const endPtr = e => { if (joy && e.pointerId === joy.id) joy = null; const k = ptrBtn[e.pointerId]; if (k) { btns[k].down = false; delete ptrBtn[e.pointerId]; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') S.mode = 'pause'; });
-function startFromMenu(eve) { S.eve = !!eve; sfx('start', 0.7); newGame(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'star'; music('night'); }
+function startFromMenu(eve) { wakeOn(); if (eve) award('eve'); let seen = '1'; try { seen = localStorage.getItem('sn96_tut'); } catch (e) {} if (!seen && !eve && !S.daily) setTimeout(tutStart, 0); else TUT.on = false; S.eve = !!eve; sfx('start', 0.7); newGame(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'star'; music('night'); }
 
 /* ---------------- VFX strips from the sprite-stacking skill (vfx.py) ---------------- */
 let VFXM = {}; const VFXI = {}; let fxs = [];
@@ -1020,10 +1062,59 @@ function PA() { return P ? ALT + (P.az || 0) + loopAlt() : ALT; }
 function msg(t, x, y, col = '#fff', alt = ALT) { S.msgs.push({ t, x, y, alt, col, life: 1.2 }); }
 
 /* ---------------- update ---------------- */
+/* ---------------- guided first night ----------------
+   Runs once (or until skipped): the clock stops, enemies hold fire, and each step waits for the player to do it.
+   Practice missiles can't hurt you. */
+const TUT = { on: false, step: 0, t: 0, prog: 0, flared: false, cam: false, spawned: false };
+const tutTouch = () => 'ontouchstart' in window;
+const TUT_STEPS = [
+  { txt: () => tutTouch() ? 'DRAG ON THE LEFT TO STEER' : 'ARROW KEYS TO STEER', sub: 'TURN LEFT AND RIGHT', done: () => TUT.prog > 1.1 },
+  { txt: () => 'FOLLOW THE GREEN ARROW', sub: 'TO A HOUSE WITH ITS LIGHTS ON', done: () => houses.some(h => h.target && dist(h, P) < 150) },
+  { txt: () => tutTouch() ? 'TAP DROP WHEN THE RING IS GREEN' : 'SPACE TO DROP WHEN THE RING IS GREEN', sub: 'AIM FOR THE CHIMNEY', btn: 'drop', done: () => S.stats.gifts >= 1 },
+  { txt: () => tutTouch() ? 'DRAG UP AND DOWN TO CLIMB AND DIVE' : 'UP / DOWN TO CLIMB AND DIVE', sub: 'LOW = UNDER RADAR, HIGH = ABOVE THE LIGHTS', done: () => TUT.prog > 1.0 },
+  { txt: () => tutTouch() ? 'MISSILE! TAP FLARE' : 'MISSILE! PRESS F FOR A FLARE', sub: 'FLARES PULL MISSILES AWAY', btn: 'flare', missile: true, done: () => TUT.flared },
+  { txt: () => tutTouch() ? 'ANOTHER ONE! TAP LOOP' : 'ANOTHER ONE! PRESS Q TO LOOP', sub: 'A LOOP SHAKES OFF EVERY MISSILE', btn: 'loop', missile: true, done: () => (S.stats.loops || 0) >= 1 },
+  { txt: () => tutTouch() ? 'TAP CAM TO SWITCH VIEWS' : 'PRESS C TO SWITCH VIEWS', sub: 'TRY THE COCKPIT', btn: 'cam', done: () => TUT.cam || TUT.t > 7 },
+  { txt: () => "YOU'RE READY, SANTA!", sub: 'DELIVER THE REST BEFORE SUNRISE', done: () => TUT.t > 2.6 },
+];
+function tutStart() { TUT.on = true; TUT.step = 0; TUT.t = 0; TUT.prog = 0; TUT.flared = false; TUT.cam = false; TUT.spawned = false; }
+function tutEnd(skipped) { TUT.on = false; try { localStorage.setItem('sn96_tut', '1'); } catch (e) {} if (!skipped) { S.score += 500; msg('TRAINING DONE +500', P.x, P.y, '#ffd24a'); } }
+function tutUpdate(dt) {
+  if (!TUT.on || S.mode !== 'play') return;
+  const st = TUT_STEPS[TUT.step]; TUT.t += dt;
+  S.time += dt; S.jetT = Math.max(S.jetT, 6); for (const e of enemies) { e.cd = Math.max(e.cd, 2); if (e.lock) e.lock = 0; }
+  if (TUT.step === 3) TUT.prog += Math.abs(P.pitch || 0) > 0.3 ? dt : 0;
+  if (st.missile) {
+    if (st.btn === 'loop') P.boost = Math.max(P.boost, 0.6), P.loopCD = 0;
+    if (st.btn === 'flare') P.flares = Math.max(P.flares, 1);
+    if (!missiles.length && (!TUT.spawned || TUT.t > 1.2)) { // a slow practice missile from behind
+      TUT.spawned = true; missiles.push({ x: P.x - Math.cos(P.h) * 170, y: P.y - Math.sin(P.h) * 170, h: P.h, sp: 70, alt: PA(), life: 9, near: false, practice: true });
+    }
+  }
+  if (st.done()) { TUT.step++; TUT.t = 0; TUT.prog = 0; TUT.spawned = false; sfx('deliver', 0.5, 1.5); if (TUT.step >= TUT_STEPS.length) tutEnd(false); }
+}
+function drawTut() {
+  if (!TUT.on || !(S.mode === 'play' || S.mode === 'pause')) return;
+  const st = TUT_STEPS[TUT.step], t = S.t, w = Math.min(VW - 16, 220), x = Math.round(VW / 2 - w / 2), y = 46 + SAFE.t, h = 30;
+  ctx.save(); ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = 'rgba(8,8,24,0.82)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,74,0.8)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+  textC(st.txt(), VW / 2, y + 6, '#ffd24a'); textC(st.sub, VW / 2, y + 15, '#cfe0ff');
+  for (let i = 0; i < TUT_STEPS.length; i++) { ctx.fillStyle = i < TUT.step ? '#ffd24a' : i === TUT.step ? '#ffffff' : '#3a3a5a'; ctx.fillRect(Math.round(VW / 2 - TUT_STEPS.length * 3 + i * 6), y + 24, 4, 2); }
+  btns.tutSkip = { x: x + w - 26, y: y + h + 3, w: 26, h: 9 }; textC('SKIP >', x + w - 13, y + h + 4, '#8a9ac0');
+  // point at the control this step needs
+  const b = st.btn && btns[st.btn];
+  if (b) { const pulse = 2 + Math.sin(t * 8) * 2, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = Math.min(b.w, b.h) / 2 + 3 + pulse;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#ffd24a'; const ay = cy - r - 6 - pulse; ctx.beginPath(); ctx.moveTo(cx, ay + 6); ctx.lineTo(cx - 5, ay); ctx.lineTo(cx + 5, ay); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  if (TUT.step === 0 && tutTouch()) { const k = (t % 1.4) / 1.4, hx = VW * 0.25 + Math.sin(k * TAU) * 24, hy = VH * 0.7; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, TAU); ctx.fill(); }
+  if (TUT.step === 3 && tutTouch()) { const k = (t % 1.4) / 1.4, hx = VW * 0.25, hy = VH * 0.7 + Math.sin(k * TAU) * 22; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, TAU); ctx.fill(); }
+}
 function hurt(src) {
+  if (TUT.on) { msg('PRACTICE - TRY AGAIN', P.x, P.y, '#9ad8ff'); return; }
   if (P.inv > 0 || P.dead || P.loopT) return;
   skImpact(P.x, P.y, PA(), { outer: 42, accent: '#ff3a4a' }); skWord('bashi', P.x, P.y, PA() + 26, { w: 48, col: '#ff7a7a', force: true });
-  P.hp--; P.inv = 1.4; S.shake = 7; S.combo = 0; sfx('hit', 0.9); sfx('boom', 0.6, 0.8);
+  P.hp--; P.inv = 1.4; S.shake = 7; S.nightHits = (S.nightHits || 0) + 1; S.combo = 0; sfx('hit', 0.9); sfx('boom', 0.6, 0.8);
   for (let i = 0; i < 12; i++) { const a = Math.random() * TAU; part({ x: P.x, y: P.y, alt: PA() + 6, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, va: rr(-20, 40), g: 80, life: 0.6, col: Math.random() < .5 ? '#ffd24a' : '#fff', add: true }); }
   if (P.hp <= 0) { P.dead = 0.01; sfx('dead', 0.9); music(''); }
 }
@@ -1040,16 +1131,18 @@ function update(dt) {
   if (S.mode === 'shop' || S.mode === 'ending') { if (S.mode === 'ending') S.endT += dt; updateParts(dt); return; }
   if (S.mode === 'clear') {
     S.clearT += dt; updateParts(dt); moveCam(dt);
-    if (S.clearT > 2.2 && S.clearT < 3) { S.irisTarget = 0; S.trans = 'diamonds'; }
-    if (S.clearT > 3 && !S.routeBuilt && S.night % TOUR.length === 0 && !S.endingDone) { S.mode = 'ending'; S.endT = 0; S.endingDone = true; S.irisTarget = 1; music('title'); if (S.eve) { if (S.score > S.bestEve) { S.bestEve = S.score; try { localStorage.setItem('sn96_best_eve', S.bestEve); } catch (e) {} } } else if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('sn96_best', S.best); } catch (e) {} } return; }
-    if (S.clearT > 3 && !S.routeBuilt) { S.routeBuilt = true; S.night++; S.endingDone = false; startNight(); S.bannerT = 0; S.iris = 0; }
-    if (S.clearT > 6.4) { if (S.routeStars) { S.routeStars.fx.stop(); S.routeStars = null; } pfx = pfx.filter(e => !e.route); S.mode = 'shop'; S.routeBuilt = false; }
+    if (S.daily && S.clearT > 4.2) { dailyEnd(); gameOver('DAILY RUN DONE!'); return; }
+    if (S.clearT > 3.4 && S.clearT < 4.2) { S.irisTarget = 0; S.trans = 'diamonds'; }
+    if (S.clearT > 4.2 && !S.routeBuilt && S.night % TOUR.length === 0 && !S.endingDone) { award('world'); S.mode = 'ending'; S.endT = 0; S.endingDone = true; S.irisTarget = 1; music('title'); if (S.eve) { if (S.score > S.bestEve) { S.bestEve = S.score; try { localStorage.setItem('sn96_best_eve', S.bestEve); } catch (e) {} } } else if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('sn96_best', S.best); } catch (e) {} } return; }
+    if (S.clearT > 4.2 && !S.routeBuilt) { S.routeBuilt = true; S.night++; S.endingDone = false; startNight(); S.bannerT = 0; S.iris = 0; }
+    if (S.clearT > 7.6) { if (S.routeStars) { S.routeStars.fx.stop(); S.routeStars = null; } pfx = pfx.filter(e => !e.route); S.mode = 'shop'; S.routeBuilt = false; }
     return;
   }
 
   // ---- player ----
   let turn = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0);
   if (joy) turn = clamp((joy.x - joy.x0) / 22, -1, 1);
+  if (TUT.on && TUT.step === 0 && Math.abs(turn) > 0.2) TUT.prog += dt;
   const wantBoost = keys.KeyB || keys.KeyX || btns.boost.down;
   // climb / dive: up-down keys, or drag up/down on the left side
   let climb = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
@@ -1081,7 +1174,7 @@ function update(dt) {
     P.loopT += dt / LOOP_T;
     if (Math.random() < dt * 60) part({ x: P.x + rr(-3, 3), y: P.y + rr(-3, 3), alt: PA() + rr(-2, 6), life: rr(0.5, 0.9), col: ['#ffd24a', '#fff6c0', '#c89aff'][Math.random() * 3 | 0], add: true });
     if (P.loopT >= 1) {
-      P.loopT = 0; P.loopCD = 0.6; S.stats.loops = (S.stats.loops || 0) + 1; if (P.shook) skNova(P.x, P.y, PA(), { r: 20 });
+      P.loopT = 0; P.loopCD = 0.6; S.stats.loops = (S.stats.loops || 0) + 1; progLoop(P.shook || 0); if (P.shook) skNova(P.x, P.y, PA(), { r: 20 });
       const pts = 50 + 100 * P.shook; S.score += pts * (S.eve ? 2 : 1);
       msg(P.shook ? 'SHOOK ' + P.shook + (P.shook > 1 ? ' MISSILES' : ' MISSILE') + '! +' + pts : 'LOOP! +50', P.x, P.y, '#c89aff', PA() + 10);
     }
@@ -1111,7 +1204,7 @@ function update(dt) {
   }
   input.drop = false;
   if (input.flare && P.flares > 0) {
-    P.flares--; sfx('flare', 0.8); S.flareShot = S.t;
+    TUT.flared = true; P.flares--; sfx('flare', 0.8); S.flareShot = S.t;
     for (let i = 0; i < 4; i++) { const a = P.h + Math.PI + rr(-1.2, 1.2), s = rr(30, 70); flares.push({ x: P.x, y: P.y, vx: Math.cos(a) * s + P.vx * 0.3, vy: Math.sin(a) * s + P.vy * 0.3, alt: PA(), life: 2.6 }); }
     for (const m of missiles) if (dist(m, P) < 220 && Math.random() < 0.9) m.decoy = flares[flares.length - 1 - (Math.random() * 4 | 0)];
   }
@@ -1139,7 +1232,7 @@ function update(dt) {
       if (hit && hit.target && !hit.done) {
         hit.done = true; hit.target = false; S.left--;
         S.combo = S.comboT > 0 ? S.combo + 1 : 1; S.comboT = 7;
-        const pts = 100 * S.combo * (S.eve ? 2 : 1); S.score += pts; S.time += 4; S.stats.gifts++; S.stats.combo = Math.max(S.stats.combo, S.combo); S.cookies += S.combo > 2 ? 2 : 1;
+        const pts = 100 * S.combo * (S.eve ? 2 : 1) * (dmod('glass') ? 2 : 1); S.score += pts; progGift(PA() < ALT - 10); S.time += 4; S.stats.gifts++; S.stats.combo = Math.max(S.stats.combo, S.combo); S.cookies += S.combo > 2 ? 2 : 1;
         msg('DELIVERED! +' + pts + (S.combo > 1 ? ' x' + S.combo : ''), hit.cx, hit.cy, '#7dff9a', 30); S.shake = Math.max(S.shake, 2);
         confetti(hit.cx, hit.cy, 26); pfxAdd('collect', { wx: hit.cx, wy: hit.cy, alt: 26 }); sfx('deliver', 0.85);
         for (let i = 0; i < 10; i++) part({ x: hit.cx, y: hit.cy, alt: 26, va: rr(20, 60), vx: rr(-10, 10), vy: rr(-10, 10), life: 1, col: '#fff', add: true });
@@ -1229,7 +1322,7 @@ function update(dt) {
     const want = Math.atan2(tgt.y - m.y, tgt.x - m.x);
     const k = S.night - 1, turnRate = Math.min(2.0, 1.05 + k * 0.16);
     m.h += clamp(angDiff(want, m.h), -turnRate * dt, turnRate * dt);
-    m.sp = Math.min(Math.min(135, 84 + k * 9), m.sp + 100 * dt);
+    m.sp = Math.min(Math.min(135, 84 + k * 9) * (dmod('fastmis') ? 1.3 : 1), m.sp + 100 * dt);
     m.x += Math.cos(m.h) * m.sp * dt; m.y += Math.sin(m.h) * m.sp * dt;
     { const ta = tgt === P ? PA() : (tgt.alt || ALT); m.alt += clamp(ta - m.alt, -42 * dt, 42 * dt) * (m.alt < 30 ? 2 : 1); }
     m.life -= dt;
@@ -1260,7 +1353,7 @@ function update(dt) {
   updateBoss(dt);
   S.jetT -= dt;
   if (S.jetT <= 0) {
-    S.jetT = rr(Math.max(4, 11 - n), Math.max(7, 16 - n));
+    S.jetT = rr(Math.max(4, 11 - n), Math.max(7, 16 - n)) * (dmod('jets') ? 0.5 : 1);
     const side = Math.random() < 0.5 ? 1 : -1, perp = P.h + side * Math.PI / 2 + rr(-0.5, 0.5);
     const ahead = rr(40, 140), cx = P.x + Math.cos(P.h) * ahead, cy = P.y + Math.sin(P.h) * ahead;
     const sx = cx - Math.cos(perp) * 380, sy = cy - Math.sin(perp) * 380, count = 1 + Math.min(3, 1 + (Math.random() * n | 0));
@@ -1292,6 +1385,7 @@ function update(dt) {
 
   ambient(dt, P);
   updateParts(dt);
+  tutUpdate(dt); if (!P.dead) trailStep(dt, P.x - Math.cos(P.h) * 10, P.y - Math.sin(P.h) * 10, PA());
   // timer / dawn
   S.time -= dt;
   if (S.time < 10 && Math.floor(S.time + dt) !== Math.floor(S.time) && S.time > 0) sfx('lock', 0.25, 1.6, 0.5);
@@ -1347,12 +1441,13 @@ function nightClear() {
   const bonus = Math.round(S.time) * 10; S.score += bonus;
   S.mode = 'clear'; S.clearT = 0; S.banner = R.name + ' DONE!'; S.sub = 'TIME BONUS +' + bonus; S.bannerT = 3;
   missiles.forEach(m => explode(m.x, m.y, m.alt, 0.6)); missiles = []; flakWarns = []; jets = []; bombs = []; S.boss = null; S.cookies += 3;
+  progNightClear();
   sfx('clear', 0.9); skWord('kiraan', VW / 2, VH * 0.44, 0, { screen: true, w: 120, life: 1.5, force: true, col: '#ffd24a', tilt: -0.08 });
   pfxAdd('confetti', { sx: Math.round(VW * 0.5), sy: Math.round(VH * 0.62) });
   pfxAdd('firework', { sx: Math.round(VW * 0.3), sy: Math.round(VH * 0.42), opts: { seed: 3 } });
   setTimeout(() => pfxAdd('firework', { sx: Math.round(VW * 0.7), sy: Math.round(VH * 0.38), opts: { seed: 8 } }), 500);
 }
-function gameOver(why) {
+function gameOver(why) { wakeOff();
   ambienceBed('', 0);
   S.mode = 'over'; S.overT = 0; S.why = why; S.irisTarget = 1; S.trans = 'iris';
   if (S.eve) { if (S.score > S.bestEve) { S.bestEve = S.score; S.newBest = true; try { localStorage.setItem('sn96_best_eve', S.bestEve); } catch (e) {} } else S.newBest = false; }
@@ -1397,7 +1492,7 @@ function updateBoss(dt) {
     if (Math.random() < dt * 14) { const k = rr(-1, 1) * hullHalf(B); explode(B.x + Math.cos(B.h) * k, B.y + Math.sin(B.h) * k, B.alt + 10, rr(0.7, 1.3)); }
     if (B.dying > 2) {
       explode(B.x, B.y, 0, 2.4); skImpact(B.x, B.y, 6, { inner: 18, outer: 90, life: 0.6 }); skWord('zudon', B.x, B.y, 40, { w: 96, life: 1.4, force: true, col: '#ffd24a' }); scorch(B.x, B.y, 24); scorch(B.x + Math.cos(B.h) * 30, B.y + Math.sin(B.h) * 30, 16); sfx('bigboom', 1);
-      const pts = B.final ? 2500 : 1000; S.score += pts; S.time += 15; S.cookies += 10; S.stats.bosses++;
+      const pts = B.final ? 2500 : 1000; progBoss(!!B.final); S.score += pts; S.time += 15; S.cookies += 10; S.stats.bosses++;
       msg((B.final ? 'KRAMPUS DOWN!' : 'AIRSHIP DOWN!') + ' +' + pts, B.x, B.y, '#ffd24a', 30); S.boss = null;
       pfxAdd('firework', { wx: B.x, wy: B.y, alt: 20 });
     }
@@ -1440,7 +1535,7 @@ function buy(i) {
   if (it.k === 'cocoa') P.hp = Math.min(P.maxhp, P.hp + 2);
   else { S.U[it.k]++; if (it.k === 'armor') { P.maxhp++; P.hp++; } if (it.k === 'flare') P.flares = flareCap(); }
 }
-function leaveShop() { S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'clock'; S.bannerT = 3; P.inv = 2; sfx('start', 0.6); music('night'); }
+function leaveShop() { wakeOn(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'clock'; S.bannerT = 3; P.inv = 2; sfx('start', 0.6); music('night'); }
 function drawShop() {
   if (!nebula || nebula.width !== VW || nebula.height !== VH) buildNebula();
   ctx.drawImage(nebula, 0, 0); ctx.fillStyle = 'rgba(5,6,15,0.55)'; ctx.fillRect(0, 0, VW, VH);
@@ -1510,14 +1605,15 @@ function drawEnding() {
    Ground drawn per scanline from the map (pseudo-3D), sprite stacks re-baked side-on (squash 0.32) and scaled by distance. */
 let gData = null, gDirty = true, gAge = -9;
 try { S.view = localStorage.getItem('sn96_view') || 'overhead'; } catch (e) { S.view = 'overhead'; }
-const cockpitOn = () => S.view === 'cockpit' && (S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 3));
+const cockpitOn = () => S.view === 'cockpit' && (S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 4.2));
 // camera crane between the two views: 0 = cockpit, 1 = overhead; switching flies the camera instead of cutting
 function crane() {
-  if (!(S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 3))) return 1;
+  if (!(S.mode === 'play' || S.mode === 'pause' || (S.mode === 'clear' && S.clearT <= 4.2))) return 1;
   const tr = S.camTr; if (!tr) return S.view === 'cockpit' ? 0 : 1;
   const k = clamp(tr.t / tr.T, 0, 1), e = k * k * (3 - 2 * k); return tr.to === 'overhead' ? e : 1 - e;
 }
 function toggleView() {
+  TUT.cam = true;
   const from = crane(); S.view = S.view === 'cockpit' ? 'overhead' : 'cockpit';
   const to = S.view === 'cockpit' ? 0 : 1; S.camTr = { to: S.view, t: 0, T: 0.95 };
   if (S.camTr && Math.abs(from - to) < 1) { const rem = Math.abs(from - to); S.camTr.t = S.camTr.T * (1 - rem); } // reverse mid-flight smoothly
@@ -1988,7 +2084,8 @@ function render() {
   }
   if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#e8f0ff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; flash = Math.max(0, flash - 0.06) * (Math.random() < 0.1 ? 1.4 : 1); }
 
-  if (playing) drawHUD(); else if (S.mode === 'title' || S.mode === 'over') drawMenu();
+  if (playing) { drawHUD(); drawTut(); drawResults(); } else if (S.mode === 'title' || S.mode === 'over') drawMenu();
+  drawToasts(S.lastDt || 0.016);
   // transitions (Universal-Transition-Shader recipes): iris, star iris, diamond grid sweep, 4-sector clock wipe
   if (S.iris < 0.995) drawTransition(S.iris, S.trans || 'iris', VW / 2, anchorY - ALT);
   if (S.mode === 'clear' && S.clearT > 3) drawRoute();
@@ -2352,8 +2449,9 @@ function drawHUD() {
   for (const w of jetWarns) if (Math.floor(S.t * 10) % 2) edgeArrow(w.x, w.y, '#ffb04a', '!');
   for (const p of pickups) edgeArrow(p.x, p.y, '#fff0c0');
   }
-  // top bar
-  ctx.fillStyle = 'rgba(5,6,15,0.6)'; ctx.fillRect(0, 0, VW, 18);
+  // top bar (pushed below the notch)
+  ctx.save(); ctx.translate(0, SAFE.t);
+  ctx.fillStyle = 'rgba(5,6,15,0.6)'; ctx.fillRect(0, -SAFE.t, VW, 18 + SAFE.t);
   for (let i = 0; i < P.maxhp; i++) heart(4 + i * 8, 4, i < P.hp ? '#ff3a4a' : '#3a2a3a');
   const tm = Math.max(0, Math.ceil(S.time)), mm = Math.floor(tm / 60), ss = String(tm % 60).padStart(2, '0');
   textC((S.eve ? 'REAL NIGHT ' : 'NIGHT ') + S.night, VW / 2, 3, S.eve ? '#ffd24a' : '#cfe0ff'); textC(mm + ':' + ss, VW / 2, 10, S.time < 10 && Math.floor(S.t * 4) % 2 ? '#ff4a4a' : '#fff');
@@ -2367,8 +2465,9 @@ function drawHUD() {
   text('COOKIES ' + S.cookies, bx0 + 36, 30, '#ffe9c0');
   }
   if (S.combo > 1 && S.comboT > 0) text('COMBO X' + S.combo, 4, 39, '#ffd24a');
+  ctx.restore();
   if (OSM.on && (S.mode === 'play' || S.mode === 'pause')) { // map credit while flying a real town
-    const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; }
+    const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7 - SAFE.b; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; }
   // altimeter: low = under the radar, high = above the searchlights
   if (S.mode === 'play' || S.mode === 'pause') {
     const ah = Math.round(Math.min(64, VH * 0.16)), ax = 4, ay = Math.round(VH * 0.42 - ah / 2), az = (P.az || 0) + loopAlt();
@@ -2417,7 +2516,7 @@ function drawMenu() {
     textC('SILENT', VW / 2, y0, '#ffffff', k + 1, '#7a1a24');
     textC("NIGHT '96", VW / 2, y0 + (k + 1) * 6 + 2, '#ff3a4a', k + 1, '#2a0a10');
     textC('A MEXGAMING GAME', VW / 2, y0 - 10, '#c89a3a');
-    const ev = eveInfo(); let ty = y0 + (k + 1) * 12 + 18;
+    const ev = eveInfo(); let ty = y0 + (k + 1) * 12 + 18 + SAFE.t;
     if (ev.isEve) {
       btns.eve = { x: Math.round(VW / 2 - 75), y: ty - 1, w: 150, h: 15 };
       ctx.fillStyle = '#0b0a14'; ctx.fillRect(btns.eve.x - 1, btns.eve.y - 1, 152, 17); ctx.fillStyle = Math.floor(S.t * 3) % 2 ? '#c89a3a' : '#a8782a'; ctx.fillRect(btns.eve.x, btns.eve.y, 150, 15);
@@ -2439,17 +2538,18 @@ function drawMenu() {
       else textC(OSM.state === 'ready' ? 'NOT ENOUGH MAP DATA HERE - CLASSIC TOWN' : OSM.state === 'failed' ? 'MAP OFFLINE - CLASSIC TOWN' : '', VW / 2, sy, '#8a9ac0');
     }
     const top2 = ty + 60 + (S.locMsg ? 9 : 0) + (OSM.on ? 9 : 0); let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
-    while (lines.length && iy + lines.length * 8 + 30 > VH - 44) lines = lines.slice(1);
+    while (lines.length && iy + lines.length * 8 + 30 > VH - 76 - SAFE.b) lines = lines.slice(1);
     lines.forEach((l, i) => textC(l, VW / 2, iy + i * 8, '#cfe0ff'));
     const ctl = 'ontouchstart' in window ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS STEER+CLIMB  SPACE DROP  F FLARE  B BOOST  Q LOOP';
     const cy2 = iy + lines.length * 8 + 4;
     textC(ctl, VW / 2, cy2, '#8a9ac0');
     if (Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO START' : 'PRESS SPACE', VW / 2, cy2 + 12, '#fff', 2);
-    textC('BEST ' + S.best + (S.bestEve ? '   REAL NIGHT BEST ' + S.bestEve : ''), VW / 2, VH - 40, '#ffd24a');
-    textC('RAIN & THUNDER: WEATHER ELEMENTS (CC BY 4.0)', VW / 2, VH - 30, '#5a6a90');
-    textC('LIVE WEATHER: OPEN-METEO.COM', VW / 2, VH - 23, '#5a6a90');
-    textC('SFX & MUSIC: HAP 8-BIT PACK (HUNTER AUDIO)', VW / 2, VH - 16, '#5a6a90');
-    textC('STACKS: SPRITE-STACKING (D. WHITE, MIT)', VW / 2, VH - 9, '#5a6a90');
+    textC('BEST ' + S.best + (S.bestEve ? '   REAL NIGHT BEST ' + S.bestEve : ''), VW / 2, VH - SAFE.b - 40, '#ffd24a');
+    textC('RAIN & THUNDER: WEATHER ELEMENTS (CC BY 4.0)', VW / 2, VH - SAFE.b - 30, '#5a6a90');
+    textC('LIVE WEATHER: OPEN-METEO.COM', VW / 2, VH - SAFE.b - 23, '#5a6a90');
+    textC('SFX & MUSIC: HAP 8-BIT PACK (HUNTER AUDIO)', VW / 2, VH - SAFE.b - 16, '#5a6a90');
+    textC('STACKS: SPRITE-STACKING (D. WHITE, MIT)', VW / 2, VH - SAFE.b - 9, '#5a6a90');
+    progMenu();
     if (S.askNow) { // first launch: ask where the player is flying from
       ctx.fillStyle = 'rgba(5,6,15,0.92)'; ctx.fillRect(0, 0, VW, VH);
       const cy3 = Math.round(VH * 0.32);
@@ -2480,13 +2580,19 @@ function frame(ts) {
   if (S.mode === 'play' && raw < 0.2) { PERF.ema += (raw - PERF.ema) * 0.05; PERF.slow = PERF.ema > 0.026 ? PERF.slow + raw : 0; if (PERF.slow > 2.5 && HD > 1) { QMAX = HD - 1; PERF.slow = 0; PERF.ema = 0.016; resize(); } }
   BK.n = 0; BK.budget = S.mode === 'play' ? 5 : 40;
   if (S.camTr && S.mode !== 'pause') { S.camTr.t += dt; if (S.camTr.t >= S.camTr.T) S.camTr = null; }
-  update(dt); if (S.mode !== 'pause') updateSakuga(dt); render();
+  S.lastDt = dt; update(dt); if (S.mode !== 'pause') updateSakuga(dt); render();
   requestAnimationFrame(frame);
 }
+// keep the screen awake while flying; installable + offline via the service worker
+let WAKE = null;
+async function wakeOn() { try { if (navigator.wakeLock && !WAKE && document.visibilityState === 'visible') { WAKE = await navigator.wakeLock.request('screen'); WAKE.addEventListener('release', () => { WAKE = null; }); } } catch (e) { WAKE = null; } }
+function wakeOff() { try { if (WAKE) WAKE.release(); } catch (e) {} WAKE = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (S.mode === 'play' || S.mode === 'clear')) wakeOn(); });
+(function regSW() { let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; } if ('serviceWorker' in navigator && location.protocol === 'https:' && !framed) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); })();
 (async function boot() {
   resize(); addEventListener('resize', resize);
-  ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, VW, VH); textC('LOADING...', VW / 2, VH / 2, '#fff', 2);
-  await loadModels(); await loadTeam(); await loadVFX(); await loadSakuga();
+  S.mode = 'boot'; LOADP.total = 5; loadTick(0);
+  await loadModels(); loadTick(); await loadTeam(); loadTick(); await loadVFX(); loadTick(); await loadSakuga(); loadTick();
   if (isFinite(PICK.lat) && isFinite(PICK.lon)) { HOME.lat = PICK.lat; HOME.lon = PICK.lon; HOME.cont = contOf(PICK.lat, PICK.lon); if (PICK.city) HOME.city = PICK.city; }
   themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive); osmFetch(HOME.lat, HOME.lon);
   buildWorld(HOME); applyWeather();
