@@ -359,7 +359,13 @@ function askLocation() {
     fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`).then(r => r.json()).then(j => {
       const c = cleanName(j.city || j.locality || j.principalSubdivision); if (c) { HOME.city = c; PICK.city = c; savePick(); refreshHome(); }
     }).catch(() => {});
-  }, () => { S.locMsg = 'NO LOCATION HERE - PICK YOUR TOWN'; S.picker = { page: 0 }; }, { timeout: 12000, maximumAge: 3600000 });
+  }, err => { // say why, so players know what to fix
+    let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+    S.locMsg = framed ? "PREVIEW CAN'T USE LOCATION - PLAY AT PLAY.VICTORIANUESTRA.COM"
+      : err && err.code === 1 ? 'LOCATION BLOCKED - ALLOW IT FOR THIS SITE IN SETTINGS'
+      : err && err.code === 3 ? 'LOCATION TIMED OUT - PICK YOUR TOWN' : 'NO LOCATION HERE - PICK YOUR TOWN';
+    S.picker = { page: 0 };
+  }, { timeout: 12000, maximumAge: 3600000 });
 }
 // a typed town name is looked up too (Open-Meteo geocoding), so its weather and land match
 function geocodeTown(name) {
