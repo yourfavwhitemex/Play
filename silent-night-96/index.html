@@ -271,19 +271,9 @@ const REGIONS = [
   { name: 'NORTH AMERICA', sub: 'SNOWY SUBURBS', city: 'CHICAGO', lat: 41.88, lon: -87.63, houses: ['na_a', 'na_b', 'na_c', 'na_d', 'na_e', 'na_f'], trees: ['pine'], extra: 'snowman', ground: [[204, 214, 236], [186, 200, 228], [230, 236, 250]], road: '#5a6078', edge: '#9aa4c0', lane: '#c8b060', drive: '#8c94ae', pond: ['#a9c4e4', '#c8daf2'], weather: 'snow', amt: 1.6, dark: [8, 10, 40], tall: 'apartment', tallP: 0.12 },
 ];
 let R = REGIONS[0];
-/* ---------- HOME: the first stop is wherever the player is ----------
-   Instant guess from the device time zone (no network); the game then asks the player
-   for their location (or lets them type their town). */
-const TZ = { 'America/Los_Angeles': [34.05, -118.24], 'America/Denver': [39.74, -104.99], 'America/Phoenix': [33.45, -112.07], 'America/Chicago': [41.88, -87.63], 'America/New_York': [40.71, -74.01], 'America/Detroit': [42.33, -83.05], 'America/Toronto': [43.65, -79.38], 'America/Vancouver': [49.28, -123.12], 'America/Edmonton': [53.55, -113.49], 'America/Halifax': [44.65, -63.57], 'America/Anchorage': [61.22, -149.9], 'Pacific/Honolulu': [21.31, -157.86], 'America/Mexico_City': [19.43, -99.13], 'America/Tijuana': [32.51, -117.04], 'America/Bogota': [4.71, -74.07], 'America/Lima': [-12.05, -77.04], 'America/Caracas': [10.48, -66.9], 'America/Sao_Paulo': [-23.55, -46.63], 'America/Argentina/Buenos_Aires': [-34.6, -58.38], 'America/Santiago': [-33.45, -70.67], 'America/Puerto_Rico': [18.47, -66.1], 'Europe/London': [51.51, -0.13], 'Europe/Dublin': [53.35, -6.26], 'Europe/Paris': [48.86, 2.35], 'Europe/Berlin': [52.52, 13.4], 'Europe/Madrid': [40.42, -3.7], 'Europe/Lisbon': [38.72, -9.14], 'Europe/Rome': [41.9, 12.5], 'Europe/Amsterdam': [52.37, 4.9], 'Europe/Brussels': [50.85, 4.35], 'Europe/Zurich': [47.37, 8.54], 'Europe/Vienna': [48.21, 16.37], 'Europe/Prague': [50.08, 14.43], 'Europe/Warsaw': [52.23, 21.01], 'Europe/Stockholm': [59.33, 18.07], 'Europe/Oslo': [59.91, 10.75], 'Europe/Copenhagen': [55.68, 12.57], 'Europe/Helsinki': [60.17, 24.94], 'Europe/Athens': [37.98, 23.73], 'Europe/Istanbul': [41.01, 28.98], 'Europe/Moscow': [55.76, 37.62], 'Africa/Cairo': [30.04, 31.24], 'Africa/Lagos': [6.52, 3.38], 'Africa/Nairobi': [-1.29, 36.82], 'Africa/Johannesburg': [-26.2, 28.05], 'Africa/Casablanca': [33.57, -7.59], 'Asia/Dubai': [25.2, 55.27], 'Asia/Kolkata': [22.57, 88.36], 'Asia/Calcutta': [22.57, 88.36], 'Asia/Bangkok': [13.75, 100.5], 'Asia/Singapore': [1.35, 103.82], 'Asia/Shanghai': [31.23, 121.47], 'Asia/Hong_Kong': [22.32, 114.17], 'Asia/Taipei': [25.03, 121.56], 'Asia/Seoul': [37.57, 126.98], 'Asia/Tokyo': [35.68, 139.69], 'Asia/Manila': [14.6, 120.98], 'Asia/Jakarta': [-6.2, 106.85], 'Asia/Ho_Chi_Minh': [10.82, 106.63], 'Australia/Sydney': [-33.87, 151.21], 'Australia/Melbourne': [-37.81, 144.96], 'Australia/Brisbane': [-27.47, 153.03], 'Australia/Perth': [-31.95, 115.86], 'Australia/Adelaide': [-34.93, 138.6], 'Pacific/Auckland': [-36.85, 174.76] };
-const CONT_LL = { America: [39, -98], Europe: [50, 10], Asia: [30, 105], Africa: [5, 20], Australia: [-30, 140], Pacific: [-20, 175], Atlantic: [40, -30], Indian: [-10, 75], Antarctica: [-75, 0] };
-const HOME = { name: 'HOME', sub: 'YOUR TOWN', city: 'YOUR TOWN', lat: 34, lon: -118, cont: 'America', home: true };
-(function guessHome() {
-  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-  const parts = tz.split('/'), cont = parts[0] || 'America';
-  const ll = TZ[tz] || CONT_LL[cont] || [34, -118];
-  HOME.cont = cont; HOME.lat = ll[0]; HOME.lon = ll[1]; HOME.tz = tz;
-  if (parts.length > 1) HOME.city = parts[parts.length - 1].replace(/_/g, ' ').toUpperCase();
-})();
+/* ---------- HOME: the first stop ----------
+   With location on it is the player's own town. Without it, the run starts where Santa would: the North Pole. */
+const HOME = { name: 'NORTH POLE', sub: "SANTA'S WORKSHOP", city: 'NORTH POLE', lat: 90, lon: 180, cont: 'Pole', home: true, pole: true };
 function climateOf(h, live) {
   const lat = h.lat, a = Math.abs(lat);
   if (live && live.live) {
@@ -296,25 +286,27 @@ function climateOf(h, live) {
   if (winter) return a > 44 ? 'snowy' : a > 36 ? 'mild' : 'warm';
   return a > 55 ? 'mild' : 'warm';
 }
-/* ---------- your town's look: detected, or picked by the player so everyone's home fits ---------- */
-const LOOKS = ['AUTO', 'DESERT', 'SUBURBS', 'CITY', 'SNOW', 'WOODS', 'FARM', 'BEACH', 'TROPICAL'];
-let PICK = { look: 'AUTO', name: '' };
-try { Object.assign(PICK, JSON.parse(localStorage.getItem('sn96_town') || '{}')); } catch (e) {}
+/* ---------- the player's spot, kept on this device so they are only asked once ---------- */
+let PICK = {}; // { gps, lat, lon, city, t: when it was read, off: said no }
+try { const o = JSON.parse(localStorage.getItem('sn96_town') || '{}'); if (o.gps && isFinite(o.lat) && isFinite(o.lon)) PICK = { gps: true, lat: o.lat, lon: o.lon, city: o.city || '', t: o.t || 0 }; else if (o.off) PICK = { off: true }; } catch (e) {}
 const savePick = () => { try { localStorage.setItem('sn96_town', JSON.stringify(PICK)); } catch (e) {} };
-const DESERT_TZ = ['America/Phoenix', 'America/Hermosillo', 'America/Boise', 'Asia/Dubai', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Baghdad', 'Asia/Tehran', 'Asia/Karachi', 'Africa/Cairo', 'Africa/Khartoum', 'Africa/Tripoli', 'Africa/Algiers', 'Africa/Windhoek', 'Africa/Niamey', 'Africa/Ndjamena'];
+// the look of the land: live climate when we have it, the closest known town when we don't
 function autoBiome() {
   const live = LIVE.HOME, cl = climateOf(HOME, live);
-  if (cl !== 'snowy' && Math.abs(HOME.lat) < 50) {
-    if (live && live.live && live.hum != null && live.rain != null && live.hum < 50 && live.rain < 50) return 'DESERT';
-    if ((!live || !live.live) && DESERT_TZ.includes(HOME.tz)) return 'DESERT';
-  }
-  if ((!live || !live.live) && PICK.hint) return PICK.hint;
+  if (cl !== 'snowy' && Math.abs(HOME.lat) < 50 && live && live.live && live.hum != null && live.rain != null && live.hum < 50 && live.rain < 50) return 'DESERT';
+  if (!live || !live.live) { const t = nearTown(HOME.lat, HOME.lon, 150); if (t) return t[3]; }
   return cl === 'snowy' ? 'SNOW' : cl === 'tropical' ? 'TROPICAL' : cl === 'mild' ? 'WOODS' : 'SUBURBS';
 }
 function themeHome() {
+  if (HOME.pole) { // Santa's own place: elf cabins, reindeer, aurora
+    Object.assign(HOME, { name: 'NORTH POLE', city: 'NORTH POLE', sub: "SANTA'S WORKSHOP", climate: 'snowy', kit: 'pole', biome: 'SNOW',
+      houses: ['cabin_a', 'cabin_b', 'lap_d', 'lap_e'], ground: [[206, 218, 240], [188, 202, 230], [232, 240, 252]], trees: ['pine'], extra: 'snowman', pools: false,
+      road: '#6a7690', edge: '#aab6d0', lane: '#e8eefc', drive: '#98a2bc', pond: ['#a9c4e4', '#c8daf2'], weather: 'snow', amt: 1, dark: [8, 10, 40], tall: 'workshop', talls: null, tallP: 0 });
+    return 'snowy';
+  }
   const live = LIVE.HOME, cl = climateOf(HOME, live), c = HOME.cont, south = c === 'America' && HOME.lat < 12;
-  const auto = autoBiome(), biome = PICK.look === 'AUTO' ? auto : PICK.look;
-  HOME.biome = biome; HOME.autoBiome = auto;
+  const auto = autoBiome(), biome = auto;
+  HOME.biome = biome;
   const G = { snowy: [[200, 212, 234], [184, 198, 226], [226, 234, 248]], mild: [[112, 136, 98], [98, 120, 86], [132, 154, 112]], warm: [[134, 150, 90], [118, 134, 78], [158, 170, 106]], tropical: [[64, 124, 66], [52, 108, 56], [88, 148, 78]],
     desert: [[206, 180, 130], [190, 162, 114], [222, 200, 152]], city: [[118, 120, 130], [104, 106, 118], [136, 138, 148]], farm: [[118, 128, 84], [104, 114, 74], [136, 146, 98]] };
   const snowy = biome === 'SNOW' || (cl === 'snowy' && !['DESERT', 'BEACH', 'TROPICAL'].includes(biome));
@@ -326,13 +318,13 @@ function themeHome() {
   else if (c === 'Australia' || c === 'Pacific') houses = snowy ? H3('na') : H3('au');
   else if (c === 'Africa' || south) houses = snowy ? H3('na') : biome === 'DESERT' ? H3('sb') : H3('sa');
   else houses = snowy ? H3('na') : biome === 'WOODS' ? ['cabin_a', 'cabin_b', 'us_a', 'lap_d', 'us_d'] : (biome === 'CITY' || biome === 'FARM' || cl === 'mild') && biome !== 'DESERT' && biome !== 'BEACH' ? H3('us') : H3('sb');
-  const regional = PICK.look === 'AUTO' && biome !== 'DESERT' ? (c === 'Europe' ? 'prague' : c === 'Asia' ? 'tokyo' : (c === 'Australia' || c === 'Pacific') ? 'sydney' : (c === 'Africa' || south) && biome === 'TROPICAL' ? 'rio' : null) : null;
+  const regional = biome !== 'DESERT' ? (c === 'Europe' ? 'prague' : c === 'Asia' ? 'tokyo' : (c === 'Australia' || c === 'Pacific') ? 'sydney' : (c === 'Africa' || south) && biome === 'TROPICAL' ? 'rio' : null) : null;
   const kit = regional || { DESERT: 'desert', SUBURBS: snowy ? 'snowtown' : 'la', CITY: 'city', SNOW: 'snowtown', WOODS: 'woods', FARM: 'farm', BEACH: 'beach', TROPICAL: 'tropical' }[biome];
   const ground = snowy ? G.snowy : biome === 'DESERT' ? G.desert : biome === 'CITY' ? G.city : biome === 'FARM' ? G.farm : biome === 'TROPICAL' ? G.tropical : biome === 'WOODS' ? G.mild : cl === 'mild' ? G.mild : G.warm;
   const trees = snowy ? ['pine'] : biome === 'DESERT' ? ['joshua', 'joshua', 'shrub', 'shrub', 'boulder'] : biome === 'WOODS' ? ['pine', 'pine', 'broadleaf'] : biome === 'CITY' || biome === 'FARM' ? ['broadleaf'] : biome === 'TROPICAL' || biome === 'BEACH' ? ['palm', 'palm', 'broadleaf'] : cl === 'mild' ? ['pine', 'broadleaf'] : ['palm', 'broadleaf'];
   const warm = !snowy && cl !== 'mild';
   Object.assign(HOME, {
-    name: PICK.name || HOME.city, sub: 'YOUR TOWN', houses, climate: cl, kit, ground, trees,
+    name: HOME.city, sub: 'YOUR TOWN', houses, climate: cl, kit, ground, trees,
     extra: snowy ? 'snowman' : null, pools: warm && biome !== 'CITY' && biome !== 'FARM',
     road: snowy ? '#5a6078' : biome === 'DESERT' ? '#44444c' : '#3e4250', edge: snowy ? '#9aa4c0' : biome === 'DESERT' ? '#c8b490' : '#a8a498', lane: snowy ? '#c8b060' : '#e8d890', drive: snowy ? '#8c94ae' : biome === 'DESERT' ? '#b4a486' : '#a8a49a',
     pond: snowy ? ['#a9c4e4', '#c8daf2'] : ['#3ab0e0', '#8ae0ff'],
@@ -346,31 +338,17 @@ function refreshHome() {
   themeHome(); planTour();
   if (S.mode === 'title' && R === HOME) { buildWorld(HOME); BAKE.clear(); applyWeather(); }
 }
-// town name box (a real text field over the canvas, styled like the game)
-let townInput = null;
-function editTown() {
-  S.askNow = false;
-  if (!townInput) {
-    townInput = document.createElement('input');
-    Object.assign(townInput.style, { position: 'fixed', left: '50%', top: '30%', transform: 'translate(-50%,-50%)', width: 'min(80vw,320px)', font: 'bold 20px monospace', textTransform: 'uppercase', textAlign: 'center', background: '#0b0a14', color: '#ffd24a', border: '3px solid #ffd24a', padding: '10px', outline: 'none', zIndex: 5 });
-    townInput.maxLength = 18; townInput.placeholder = 'YOUR TOWN';
-    const done = save => { if (!townInput.parentNode || townInput.closing) return; townInput.closing = true; if (save) { PICK.name = cleanName(townInput.value); savePick(); refreshHome(); geocodeTown(PICK.name); } townInput.remove(); townInput.closing = false; };
-    townInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
-    townInput.addEventListener('blur', () => done(true));
-  }
-  townInput.value = PICK.name || HOME.city; document.body.appendChild(townInput); townInput.focus(); townInput.select();
-}
-function cycleLook() { PICK.look = LOOKS[(LOOKS.indexOf(PICK.look) + 1) % LOOKS.length]; savePick(); refreshHome(); sfx('drop', 0.5); }
 let TOUR = [];
 function planTour() { planTourInner(); if (typeof osmFetchTour === 'function') osmFetchTour(TOUR); }
 function planTourInner() {
   // after home, follow midnight west around the globe; skip stops too close to home
   const near = r => Math.hypot(r.lat - HOME.lat, (((r.lon - HOME.lon) % 360 + 540) % 360 - 180) * Math.cos(HOME.lat * Math.PI / 180)) < 18;
   const west = r => ((HOME.lon - r.lon) % 360 + 360) % 360;
+  if (HOME.pole) { TOUR = [HOME, ...REGIONS.slice(1).sort((a, b) => west(a) - west(b))]; return; } // the Pole stands in for Lapland
   if (S.eve) { const rest = REGIONS.slice(1).filter(r => !near(r)).sort((a, b) => b.lon - a.lon); TOUR = [REGIONS[0], ...rest, HOME]; return; }
   TOUR = [HOME, ...REGIONS.filter(r => !near(r)).sort((a, b) => west(a) - west(b))];
 }
-/* ---------- ask the player where they are (browser location prompt) ---------- */
+/* ---------- the player's location (the browser asks) ---------- */
 function contOf(lat, lon) {
   if (lon < -25 && lon > -170) return 'America';
   if (lat < -10 && lon > 110) return 'Australia';
@@ -380,40 +358,44 @@ function contOf(lat, lon) {
   return 'Pacific';
 }
 function setHomeCoords(lat, lon, city) {
-  HOME.lat = lat; HOME.lon = lon; HOME.cont = contOf(lat, lon); HOME.tz = '';
-  if (city) HOME.city = city;
-  PICK.lat = lat; PICK.lon = lon; if (city) PICK.city = city; savePick();
+  const t = nearTown(lat, lon, 40);
+  Object.assign(HOME, { pole: false, lat, lon, cont: contOf(lat, lon), city: city || (t ? t[0] : 'YOUR TOWN') });
+  Object.assign(PICK, { gps: true, off: false, lat, lon, city: HOME.city, t: Date.now() }); savePick();
   delete LIVE.HOME; fetchLive(HOME); osmFetch(lat, lon); refreshHome();
 }
 const cleanName = t => String(t || '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').trim().slice(0, 18);
-function askLocation() {
-  S.askNow = false; PICK.asked = true; savePick();
-  if (!navigator.geolocation) { S.locMsg = 'PICK YOUR TOWN'; S.picker = { page: 0 }; return; }
-  S.locMsg = 'FINDING YOU...';
+// LOC.state: 'idle' -> 'asking' -> 'on' (their town) or 'off' (the North Pole)
+const LOC = { state: 'idle', why: '', pending: null };
+function locStart() { // runs by itself the first time the title shows
+  const old = Date.now() - (PICK.t || 0) > 7 * 864e5;
+  if (PICK.gps) { LOC.state = 'on'; if (old) locate(); else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => {}); return; }
+  if (PICK.off) { LOC.state = 'off'; return; } // they said no before: don't nag
+  locate();
+}
+function locate(tapped) {
+  const had = LOC.state === 'on';
+  if (!navigator.geolocation) { LOC.state = had ? 'on' : 'off'; return; }
+  if (!had) LOC.state = 'asking'; LOC.why = '';
   navigator.geolocation.getCurrentPosition(pos => {
-    const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
-    PICK.hint = null; setHomeCoords(lat, lon); S.locMsg = 'LOCATION SET';
-    // town name for those coordinates (BigDataCloud's free client-side lookup, no key)
-    fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`).then(r => r.json()).then(j => {
-      const c = cleanName(j.city || j.locality || j.principalSubdivision); if (c) { HOME.city = c; PICK.city = c; savePick(); refreshHome(); }
-    }).catch(() => {});
-  }, err => { // say why, so players know what to fix
+    LOC.state = 'on'; LOC.pending = [+pos.coords.latitude.toFixed(3), +pos.coords.longitude.toFixed(3)];
+  }, err => {
+    if (had) return; // keep the town we already know
     let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-    S.locMsg = framed ? "PREVIEW CAN'T USE LOCATION - PLAY AT PLAY.VICTORIANUESTRA.COM"
-      : err && err.code === 1 ? 'LOCATION BLOCKED - ALLOW IT FOR THIS SITE IN SETTINGS'
-      : err && err.code === 3 ? 'LOCATION TIMED OUT - PICK YOUR TOWN' : 'NO LOCATION HERE - PICK YOUR TOWN';
-    S.picker = { page: 0 };
+    LOC.state = 'off'; LOC.why = framed ? 'LOCATION WORKS ON THE LIVE SITE ONLY' : err && err.code === 1 ? !tapped ? '' : "LOCATION IS OFF IN YOUR BROWSER'S SETTINGS" : "COULDN'T FIND YOU - TAP TO TRY AGAIN";
+    if (err && err.code === 1 && !framed) { PICK = { off: true }; savePick(); }
   }, { timeout: 12000, maximumAge: 3600000 });
 }
-// a typed town name is looked up too (Open-Meteo geocoding), so its weather and land match
-function geocodeTown(name) {
-  if (!name) return;
-  fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=en`).then(r => r.json()).then(j => {
-    const g = j.results && j.results[0]; if (g && isFinite(g.latitude)) setHomeCoords(g.latitude, g.longitude);
+function locApply() { // move home only between runs, never under a flying sleigh
+  if (!LOC.pending) return; const [lat, lon] = LOC.pending; LOC.pending = null;
+  if (!HOME.pole && Math.abs(lat - HOME.lat) < 0.003 && Math.abs(lon - HOME.lon) < 0.003) { PICK.t = Date.now(); savePick(); return; }
+  setHomeCoords(lat, lon);
+  // town name for those coordinates (BigDataCloud's free client-side lookup, no key)
+  fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`).then(r => r.json()).then(j => {
+    const c = cleanName(j.city || j.locality || j.principalSubdivision); if (c && HOME.lat === lat && HOME.lon === lon) { HOME.city = HOME.name = c; PICK.city = c; savePick(); }
   }).catch(() => {});
 }
-/* ---------- tap-to-pick towns: the closest ones to the player's time zone come first ---------- */
-// [name, lat, lon, look hint] — hint is used only when live weather can't be fetched
+/* ---------- known towns: name and look for a spot when the weather or place-name services can't be reached ---------- */
+// [name, lat, lon, look]
 const TOWNS = [
   ['ANTELOPE VALLEY', 34.65, -118.15, 'DESERT'], ['LANCASTER', 34.69, -118.15, 'DESERT'], ['PALMDALE', 34.58, -118.12, 'DESERT'], ['VICTORVILLE', 34.54, -117.29, 'DESERT'], ['BARSTOW', 34.9, -117.02, 'DESERT'],
   ['LOS ANGELES', 34.05, -118.24, 'CITY'], ['SANTA CLARITA', 34.39, -118.54, 'SUBURBS'], ['BAKERSFIELD', 35.37, -119.02, 'DESERT'], ['FRESNO', 36.74, -119.79, 'FARM'], ['PALM SPRINGS', 33.83, -116.55, 'DESERT'],
@@ -437,36 +419,10 @@ const TOWNS = [
   ['SINGAPORE', 1.35, 103.82, 'TROPICAL'], ['MANILA', 14.6, 120.98, 'TROPICAL'], ['JAKARTA', -6.2, 106.85, 'TROPICAL'], ['HONG KONG', 22.32, 114.17, 'CITY'], ['SHANGHAI', 31.23, 121.47, 'CITY'],
   ['SEOUL', 37.57, 126.98, 'CITY'], ['TOKYO', 35.68, 139.69, 'CITY'], ['SYDNEY', -33.87, 151.21, 'BEACH'], ['MELBOURNE', -37.81, 144.96, 'SUBURBS'], ['PERTH', -31.95, 115.86, 'BEACH'], ['AUCKLAND', -36.85, 174.76, 'BEACH'],
 ];
-const tzOrigin = (() => { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {} return TZ[tz] || CONT_LL[tz.split('/')[0]] || [34, -118]; })();
-const kmTo = (t, o) => { const dl = (t[2] - o[1]) * Math.cos(o[0] * Math.PI / 180); return Math.hypot(t[1] - o[0], dl); };
-const nearTowns = () => TOWNS.slice().sort((a, b) => kmTo(a, tzOrigin) - kmTo(b, tzOrigin));
-function pickTown(t) {
-  PICK.name = ''; PICK.hint = t[3]; PICK.asked = true; S.picker = null;
-  setHomeCoords(t[1], t[2], t[0]); S.locMsg = 'HOME: ' + t[0]; sfx('deliver', 0.6);
-}
-function drawPicker() {
-  const list = nearTowns(), per = Math.max(4, Math.min(8, Math.floor((VH - 92) / 18))), pages = Math.ceil(list.length / per), pg = S.picker.page % pages;
-  ctx.fillStyle = 'rgba(5,6,15,0.94)'; ctx.fillRect(0, 0, VW, VH);
-  textC('PICK YOUR TOWN', VW / 2, 10, '#ffd24a', 2); textC(pg === 0 ? 'CLOSEST TO YOU FIRST' : 'PAGE ' + (pg + 1) + ' OF ' + pages, VW / 2, 26, '#9ad8ff');
-  const bw = Math.min(VW - 24, 180); btns.towns = [];
-  list.slice(pg * per, pg * per + per).forEach((t, i) => {
-    const b = { x: Math.round(VW / 2 - bw / 2), y: 38 + i * 18, w: bw, h: 14, t }; btns.towns.push(b);
-    ctx.fillStyle = '#0b0a14'; ctx.fillRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2); ctx.fillStyle = '#1e1a3a'; ctx.fillRect(b.x, b.y, b.w, b.h);
-    text(t[0], b.x + 6, b.y + 5, '#ffffff', 1, null); text(t[3], b.x + b.w - 6 - textW(t[3]), b.y + 5, '#7dff9a', 1, null);
-  });
-  const fy = 38 + per * 18 + 4, hw = Math.round(bw / 2 - 2);
-  btns.pprev = { x: Math.round(VW / 2 - bw / 2), y: fy, w: hw, h: 14 }; btns.pnext = { x: Math.round(VW / 2 + 2), y: fy, w: hw, h: 14 };
-  btns.pgps = { x: btns.pprev.x, y: fy + 18, w: bw, h: 14 }; btns.pback = { x: btns.pprev.x, y: fy + 36, w: bw, h: 14 };
-  for (const [b, lab, col] of [[btns.pprev, '< BACK A PAGE', '#cfe0ff'], [btns.pnext, 'MORE >', '#cfe0ff'], [btns.pgps, 'USE MY LOCATION', '#7dff9a'], [btns.pback, 'CLOSE', '#8a9ac0']]) {
-    ctx.fillStyle = '#0b0a14'; ctx.fillRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2); ctx.fillStyle = '#26214a'; ctx.fillRect(b.x, b.y, b.w, b.h); textC(lab, b.x + b.w / 2, b.y + 5, col, 1, null);
-  }
-}
-function pickerTap(p) {
-  for (const b of btns.towns || []) if (inB(b, p)) { pickTown(b.t); return; }
-  if (inB(btns.pnext, p)) S.picker.page++;
-  else if (inB(btns.pprev, p)) S.picker.page = Math.max(0, S.picker.page - 1);
-  else if (inB(btns.pgps, p)) { S.picker = null; askLocation(); }
-  else if (inB(btns.pback, p)) S.picker = null;
+function nearTown(lat, lon, maxKm) {
+  let best = null, bd = maxKm; const c = Math.cos(lat * Math.PI / 180);
+  for (const t of TOWNS) { const d = Math.hypot(t[1] - lat, (t[2] - lon) * c) * 111; if (d < bd) { bd = d; best = t; } }
+  return best;
 }
 /* Live weather per stop from Open-Meteo (free, no key; same source as lofi-weather).
    If the request is blocked or slow, the stop keeps its usual weather. */
@@ -484,6 +440,7 @@ function wmo(code, warm) {
   return { kind: warm ? 'fireflies' : 'none', amt: 1, label: 'CLEAR' };
 }
 function fetchLive(reg) {
+  if (reg.pole) return; // it always snows at the workshop
   const key = reg.home ? 'HOME' : reg.name;
   if (LIVE[key]) return;
   LIVE[key] = { pending: true };
@@ -515,6 +472,7 @@ const CARS = ['car_red', 'car_blue', 'car_white', 'car_black', 'car_silver', 'ca
 const carKind = () => { const L = R.kit === 'tokyo' ? ['taxi', 'taxi', 'van_white', 'car_white', 'car_black', 'car_silver'] : R.kit === 'chicago' || R.kit === 'city' ? CARS.concat(['taxi', 'taxi']) : R.kit === 'desert' || R.kit === 'farm' ? CARS.concat(['truck_tan', 'truck_red', 'truck_tan']) : CARS; return L[Math.random() * L.length | 0]; };
 const KITS = {
   lapland: { water: [[5, 5], [6, 5], [5, 6], [6, 6]], wstyle: 'ice', shore: ['#e4ecf8', 6], aurora: true, parkExtra: ['kota', 'kota', 'deer', 'deer', 'deer'] },
+  pole: { water: [[5, 5], [6, 5], [5, 6], [6, 6]], wstyle: 'ice', shore: ['#e4ecf8', 6], aurora: true, cars: 0, treesPerBlock: 6, parkExtra: ['kota', 'kota', 'deer', 'deer', 'deer'] },
   tokyo: { water: [0, 1, 2, 3, 4, 5, 6, 7].map(x => [x, 6]), wstyle: 'canal', shore: ['#8a8ea0', 4], bridgesV: [1, 3, 5, 7], zebra: true, cars: 8 },
   sydney: { water: [0, 1, 2, 3, 4, 5, 6, 7].map(x => [x, 1]), wstyle: 'harbour', shore: ['#e6d29c', 14], bridgesV: [5], cars: 6 },
   prague: { water: [0, 1, 2, 3, 4, 5, 6, 7].map(y => [5, y]), wstyle: 'river', shore: ['#9a9488', 5], bridgesH: [2, 5], cars: 5 },
@@ -636,6 +594,11 @@ function buildWorld(reg) {
   // landmark blocks per kit: these replace the normal houses there
   const L = {};
   if (R.kit === 'tokyo') L['1,2'] = (cx, cy) => { put('pagoda', cx, cy - 10, 0, 26); put('torii', cx, cy + 62, H, 10); put('torii', cx, cy + 38, H, 10); for (const [dx, dy] of [[-56, -56], [56, -56], [-56, 30], [56, 30], [-30, 70], [30, 70]]) put('cherry', cx + dx, cy + dy, rnd() * TAU, 9); for (const dx of [-18, 18]) put('lantern', cx + dx, cy + 50, 0, 4); gctx.fillStyle = '#9a968c'; gctx.fillRect(cx - 6, cy + 20, 12, 60); };
+  if (R.kit === 'pole') {
+    const plaza = (cx, cy) => { gctx.fillStyle = '#e8eefc'; gctx.fillRect(cx - BS / 2 + ROAD / 2, cy - BS / 2 + ROAD / 2, BS - ROAD, BS - ROAD); gctx.fillStyle = '#ccd8ee'; for (let i = 0; i < 260; i++) gctx.fillRect(cx - 80 + rnd() * 160 | 0, cy - 80 + rnd() * 160 | 0, 2, 1); };
+    L['4,3'] = (cx, cy) => { plaza(cx, cy); put('workshop', cx, cy - 16, H, 40); for (const dx of [-62, 62]) { put('pine', cx + dx, cy - 58, rnd() * TAU, 7); put('snowman', cx + dx * 0.7, cy + 52, H, 6); } for (let i = 0; i < 4; i++) put('deer', cx - 48 + i * 32, cy + 66, rnd() * TAU, 6); };
+    L['3,3'] = (cx, cy) => { plaza(cx, cy); put('north_pole', cx + 30, cy + 20, 0, 9); put('xmas_tree', cx - 30, cy - 24, 0, 16); put('kota', cx + 52, cy - 50, 0, 10); put('kota', cx - 58, cy + 50, 0, 10); for (let i = 0; i < 3; i++) put(i & 1 ? 'stall_a' : 'stall_b', cx - 62 + i * 30, cy - 66, H, 9); };
+  }
   if (R.kit === 'sydney') L['3,2'] = (cx, cy) => { put('opera', cx, cy - 34, -H, 30); for (let i = 0; i < 3; i++) put('palm', cx - 60 + i * 60, cy + 50, rnd() * TAU, 8); };
   if (R.kit === 'prague') {
     L['2,2'] = (cx, cy) => { // old town square: Christmas market round a giant tree
@@ -701,7 +664,7 @@ function buildWorld(reg) {
         { const a1 = o.y + fr * 12, a2 = cy + fr * inner; gctx.fillStyle = SWC[0]; gctx.fillRect(Math.round(o.x - 2), Math.round(Math.min(a1, a2)), 3, Math.round(Math.abs(a2 - a1))); }   // front walk to the sidewalk
         for (const bxo of [-11, 2]) if (rnd() < 0.85) add({ kind: bushK, x: o.x + bxo + rr(-1, 1), y: o.y + fr * 17, h: rnd() * TAU, r: 4, prop: true });
         add({ kind: 'mailbox', x: dx2 + 7, y: cy + fr * (inner - 3), h: fr > 0 ? H : -H, r: 2, prop: true });
-        if (rnd() < 0.45) add({ kind: carKind(), x: dx2, y: o.y + fr * 24, h: fr > 0 ? -H : H, r: 7, prop: true });
+        if (R.kit !== 'pole' && rnd() < 0.45) add({ kind: carKind(), x: dx2, y: o.y + fr * 24, h: fr > 0 ? -H : H, r: 7, prop: true });
       }
       if (R.kit === 'snowtown' && rnd() < 0.12) add({ kind: 'water_tower', x: cx, y: cy, h: 0, r: 10 });
       for (let i = 0; i < (K.treesPerBlock || 3); i++) {
@@ -736,7 +699,7 @@ function buildWorld(reg) {
     if (rnd() < 0.25) put(R.kit === 'tokyo' ? 'vending' : 'bin', cx + rr(-60, 60), rnd() < .5 ? y0 : y1, rnd() < .5 ? H : -H, 3, { prop: true });
   }
   const isFwy = y => K.freeway && Math.abs(y - K.freeway * BS) < 34;
-  for (let k = 1; k < nb; k++) for (let seg = 0; seg < nb; seg++) for (const side of [-1, 1]) {
+  if (R.kit !== 'pole') for (let k = 1; k < nb; k++) for (let seg = 0; seg < nb; seg++) for (const side of [-1, 1]) { // nobody parks at the North Pole
     const n = rnd() * 2.6 | 0;
     for (let i = 0; i < n; i++) {
       const along = seg * BS + rr(30, BS - 30), off = side * 11;
@@ -749,7 +712,7 @@ function buildWorld(reg) {
   // traffic: real cars driving on the right (a busy freeway in LA)
   const lanes = [];
   if (K.freeway) for (const [off, dir] of [[-20, -1], [-8, -1], [8, 1], [20, 1]]) for (let i = 0; i < 9; i++) cars.push({ ax: 'x', c: K.freeway * BS + off, p: rnd() * WS, dir, sp: rr(60, 90), kind: carKind() });
-  for (let i = 0; i < (K.cars || 4) * 3; i++) {
+  for (let i = 0; i < (K.cars ?? 4) * 3; i++) {
     const vert = rnd() < 0.5, k = 1 + (rnd() * (nb - 1) | 0), dir = rnd() < .5 ? 1 : -1;
     cars.push({ ax: vert ? 'y' : 'x', c: k * BS + dir * 4 * (vert ? -1 : 1), p: rnd() * WS, dir, sp: rr(28, 48), kind: carKind() });
   }
@@ -891,11 +854,7 @@ function layoutButtons() {
   btns.cam = { x: btns.flare.x, y: btns.flare.y - 4 - sm, w: sm, h: sm, label: 'CAM', col: '#3a8a5a' }; // with the other controls
 }
 addEventListener('keydown', e => {
-  if (townInput && document.activeElement === townInput) return;
   keys[e.code] = true; audioUnlock();
-  if (S.mode === 'title' && S.picker) { if (e.code === 'ArrowRight') S.picker.page++; else if (e.code === 'ArrowLeft') S.picker.page = Math.max(0, S.picker.page - 1); else if (e.code === 'Escape') S.picker = null; else if (/^Digit[1-8]$/.test(e.code)) { const b = (btns.towns || [])[+e.code.slice(5) - 1]; if (b) pickTown(b.t); } return; }
-  if (S.mode === 'title' && e.code === 'KeyT') { S.picker = { page: 0 }; return; }
-  if (S.mode === 'title' && e.code === 'KeyL') { cycleLook(); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyM') toggleMute();
   if (S.mode === 'splash') { S.mode = 'title'; return; }
@@ -903,13 +862,10 @@ addEventListener('keydown', e => {
   if (S.mode === 'shop') { if (/^Digit[1-6]$/.test(e.code)) buy(+e.code.slice(5) - 1); if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); leaveShop(); } return; }
   if (S.mode === 'ending' && S.endT > 4) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); keepFlying(); } if (e.code === 'Escape') toTitle(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'play') S.mode = 'pause'; else if (S.mode === 'pause') S.mode = 'play'; }
-  if (S.mode === 'title' && S.askNow) { if (e.code === 'KeyY' || e.code === 'Enter' || e.code === 'Space') { S.askNow = false; askLocation(); } else if (e.code === 'KeyT') { S.askNow = false; S.picker = { page: 0 }; } else if (e.code === 'Escape' || e.code === 'KeyN') S.askNow = false; return; }
-  if (S.mode === 'title' && e.code === 'KeyY') { askLocation(); return; }
-  if ((e.code === 'Space' || e.code === 'Enter') && S.mode === 'title' && !PICK.asked && !isFinite(PICK.lat)) { S.askNow = true; PICK.asked = true; savePick(); return; }
   if (e.code === 'KeyS' && (S.mode === 'over' || S.mode === 'ending')) { shareRun(); return; }
-  if (e.code === 'KeyE' && S.mode === 'title' && eveInfo().isEve) { S.daily = null; startFromMenu(true); return; }
+  if (e.code === 'KeyE' && S.mode === 'title' && eveInfo().isEve) { S.daily = null; begin(true); return; }
   if (S.mode === 'title' && PANEL.open) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') PANEL.open = null; return; }
-  if ((e.code === 'Space' || e.code === 'Enter') && (S.mode === 'title' || S.mode === 'over')) { S.daily = null; startFromMenu(S.mode === 'over' ? S.eve : false); }
+  if ((e.code === 'Space' || e.code === 'Enter') && (S.mode === 'title' || S.mode === 'over')) { S.daily = null; begin(S.mode === 'over' ? S.eve : false); }
   if (e.code === 'Space' && S.mode === 'play') input.drop = true;
   if (['KeyQ', 'KeyE', 'KeyL'].includes(e.code) && S.mode === 'play') input.loop = true;
   if (['KeyF', 'ShiftLeft', 'ShiftRight', 'KeyZ'].includes(e.code) && S.mode === 'play') input.flare = true;
@@ -922,17 +878,12 @@ cv.addEventListener('pointerdown', e => {
   if (inB(btns.mute, p)) { toggleMute(); return; }
   if (S.mode === 'splash') { S.mode = 'title'; return; }
   if ((S.mode === 'play' || S.mode === 'pause') && inB(btns.cam, p)) { btns.cam.pressT = S.t; toggleView(); return; }
-  if (S.mode === 'title' && S.askNow) { if (inB(btns.ask1, p)) { S.askNow = false; askLocation(); } else if (inB(btns.ask2, p)) { S.askNow = false; S.picker = { page: 0 }; } else if (inB(btns.ask3, p)) { S.askNow = false; } return; }
-  if (S.mode === 'title' && !S.askNow && !S.picker && progTap(p)) return;
-  if (S.mode === 'title' && !S.picker && !PANEL.open && btns.eve && inB(btns.eve, p)) { S.daily = null; startFromMenu(true); return; }
+  if (S.mode === 'title' && !S.wait && progTap(p)) return;
+  if (S.mode === 'title' && !PANEL.open && btns.eve && inB(btns.eve, p)) { S.daily = null; begin(true); return; }
   if (S.mode === 'over' && inB(btns.share, p)) { shareRun(); return; }
   if (S.mode === 'title' && btns.mapRetry && inB(btns.mapRetry, p)) { osmRetry(); return; }
-  if (S.mode === 'title' && inB(btns.loc, p)) { askLocation(); return; }
-  if (S.mode === 'title' && S.picker) { pickerTap(p); return; }
-  if (S.mode === 'title' && inB(btns.town, p)) { S.picker = { page: 0 }; return; }
-  if (S.mode === 'title' && !PICK.asked && !isFinite(PICK.lat)) { S.askNow = true; PICK.asked = true; savePick(); return; }
-  if (S.mode === 'title' && inB(btns.look, p)) { cycleLook(); return; }
-  if (S.mode === 'title' || S.mode === 'over') { S.daily = null; if (S.overT === undefined || S.overT > 1) startFromMenu(S.mode === 'over' ? S.eve : false); return; }
+  if (S.mode === 'title' && btns.loc && inB(btns.loc, p)) { sfx('drop', 0.5); locate(true); return; }
+  if (S.mode === 'title' || S.mode === 'over') { S.daily = null; if (S.overT === undefined || S.overT > 1) begin(S.mode === 'over' ? S.eve : false); return; }
   if (S.mode === 'shop') { shopTap(p); return; }
   if (S.mode === 'ending') { endTap(p); return; }
   if (S.mode === 'pause') { S.mode = 'play'; return; }
@@ -948,7 +899,10 @@ cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) { c
 const endPtr = e => { if (joy && e.pointerId === joy.id) joy = null; const k = ptrBtn[e.pointerId]; if (k) { btns[k].down = false; delete ptrBtn[e.pointerId]; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') S.mode = 'pause'; });
-function startFromMenu(eve) { wakeOn(); if (eve) award('eve'); let seen = '1'; try { seen = localStorage.getItem('sn96_tut'); } catch (e) {} if (!seen && !eve && !S.daily) setTimeout(tutStart, 0); else TUT.on = false; S.eve = !!eve; sfx('start', 0.7); newGame(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'star'; music('night'); }
+// start pressed: give the location and the street map a moment to arrive (a second press skips the wait)
+const homePending = () => LOC.state === 'asking' || LOC.pending || (!HOME.pole && OSM.state === 'loading');
+function begin(eve) { if (S.mode === 'title' && !S.wait && homePending()) { S.wait = { eve, t: 0 }; sfx('drop', 0.5); return; } S.wait = null; startFromMenu(eve); }
+function startFromMenu(eve) { locApply(); S.wait = null; wakeOn(); if (eve) award('eve'); let seen = '1'; try { seen = localStorage.getItem('sn96_tut'); } catch (e) {} if (!seen && !eve && !S.daily) setTimeout(tutStart, 0); else TUT.on = false; S.eve = !!eve; sfx('start', 0.7); newGame(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'star'; music('night'); }
 
 /* ---------------- VFX strips from the sprite-stacking skill (vfx.py) ---------------- */
 let VFXM = {}; const VFXI = {}; let fxs = [];
@@ -1125,7 +1079,10 @@ function update(dt) {
   S.iris += (S.irisTarget - S.iris) * Math.min(1, dt * 3);
   if (S.mode === 'title' || S.mode === 'over') {
     cam.a += dt * 0.25; cam.x = WS / 2 + Math.cos(S.t * 0.1) * 300; cam.y = WS / 2 + Math.sin(S.t * 0.1) * 300;
-    ambient(dt, cam); updateParts(dt); if (S.mode === 'over') S.overT += dt; return;
+    ambient(dt, cam); updateParts(dt); if (S.mode === 'over') { S.overT += dt; return; }
+    if (LOC.state === 'idle') locStart(); locApply();
+    if (S.wait) { S.wait.t += dt; if (!homePending() || S.wait.t > 10) begin(S.wait.eve); }
+    return;
   }
   if (S.mode === 'pause') return;
   if (S.mode === 'splash') { S.splashT = (S.splashT || 0) + dt; if (S.splashT > 2.6) S.mode = 'title'; return; }
@@ -2178,7 +2135,7 @@ function drawRoute() {
   else if (TEAM.im) drawTeam(ctx, Math.PI / 2, gx, gy - r - 12 + bob, 0.6, Math.floor(S.t * 10));
   else ctx.drawImage(b.c, rp(gx - b.w * 0.25), rp(gy - r - b.h * 0.5 - 2 + bob), b.w * 0.5, b.h * 0.5);
   textC("SANTA'S ROUTE", portrait ? VW / 2 : VW * 0.3, 8, '#ffd24a', 2);
-  textC(S.eve ? 'CHRISTMAS EVE: CHASING MIDNIGHT, HOME LAST' : lap > 1 ? 'LAP ' + lap + ' - FASTER & MEANER' : 'FOLLOWING MIDNIGHT WEST', portrait ? VW / 2 : VW * 0.3, 24, '#cfb0ff');
+  textC(S.eve ? (HOME.pole ? 'CHRISTMAS EVE: CHASING MIDNIGHT' : 'CHRISTMAS EVE: CHASING MIDNIGHT, HOME LAST') : lap > 1 ? 'LAP ' + lap + ' - FASTER & MEANER' : 'FOLLOWING MIDNIGHT WEST', portrait ? VW / 2 : VW * 0.3, 24, '#cfb0ff');
   const top = portrait ? gy + r + 14 : 40, x0 = Math.round(portrait ? VW * 0.16 : VW * 0.06), gap = Math.min(26, (VH - top - 22) / RT.length);
   RT.forEach((rg, i) => {
     const y = Math.round(top + i * gap), done = lap > 1 || i < cur, here = i === cur;
@@ -2522,48 +2479,38 @@ function drawMenu() {
       ctx.fillStyle = '#0b0a14'; ctx.fillRect(btns.eve.x - 1, btns.eve.y - 1, 152, 17); ctx.fillStyle = Math.floor(S.t * 3) % 2 ? '#c89a3a' : '#a8782a'; ctx.fillRect(btns.eve.x, btns.eve.y, 150, 15);
       textC("PLAY SANTA'S REAL NIGHT", VW / 2, ty + 4, '#ffffff', 1, null); textC("IT'S CHRISTMAS EVE! DOUBLE POINTS", VW / 2, ty + 17, '#ffd24a'); ty += 26;
     } else { btns.eve = null; textC(ev.isXmas ? 'MERRY CHRISTMAS!' : 'CHRISTMAS EVE IN ' + ev.days + (ev.days === 1 ? ' DAY' : ' DAYS') + ": SANTA'S REAL NIGHT", VW / 2, ty, '#ff9a9a'); ty += 10; }
-    // your town: name + look, both changeable so every player's home fits
-    textC('YOUR TOWN' + (W.live && R === HOME ? ' - ' + W.temp + 'F ' + W.label : ''), VW / 2, ty, '#9ad8ff');
-    const nm = (PICK.name || HOME.city) + ' (CHANGE)', lk = 'LOOK: ' + PICK.look + (PICK.look === 'AUTO' ? ' (' + HOME.autoBiome + ')' : '') + ' >';
-    const bw = Math.max(textW(nm), textW(lk)) + 12;
-    const lc = 'USE MY LOCATION', bw2 = Math.max(bw, textW(lc) + 12);
-    btns.town = { x: Math.round(VW / 2 - bw2 / 2), y: ty + 8, w: bw2, h: 11 }; btns.look = { x: btns.town.x, y: ty + 22, w: bw2, h: 11 }; btns.loc = { x: btns.town.x, y: ty + 36, w: bw2, h: 11 };
-    for (const [bb, lab, col] of [[btns.town, nm, '#ffd24a'], [btns.look, lk, '#7dff9a'], [btns.loc, lc, '#9ad8ff']]) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bb.x - 1, bb.y - 1, bb.w + 2, bb.h + 2); ctx.fillStyle = '#1e1a3a'; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); textC(lab, VW / 2, bb.y + 3, col, 1, null); }
-    let lines = ['YOUR TOWN, THEN AROUND THE WORLD', 'FLY TO THE GREEN LIT HOUSES', 'DROP WHEN THE RING TURNS GREEN', 'DODGE MISSILES, FLAK & JETS', 'FLARES BREAK MISSILE LOCKS', 'BEAT THE SUNRISE'];
-    if (S.locMsg) textC(S.locMsg, VW / 2, ty + 50, '#9ad8ff');
-    { // real streets status (OpenStreetMap) + the required credit
-      const sy = ty + (S.locMsg ? 59 : 50);
-      let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-      btns.mapRetry = null;
-      if (OSM.on && R === HOME) { textC('REAL STREETS: ' + (PICK.name || HOME.city), VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); }
+    // where the run starts: found by itself, nothing to choose
+    btns.loc = null; btns.mapRetry = null;
+    const dots = '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), tapLine = (l, y, col) => { textC(l, VW / 2, y, col); return { x: VW / 2 - textW(l) / 2 - 4, y: y - 3, w: textW(l) + 8, h: 11 }; };
+    let lines = [HOME.pole ? 'THE NORTH POLE, THEN THE WORLD' : 'YOUR TOWN, THEN AROUND THE WORLD', 'FLY TO THE GREEN LIT HOUSES', 'DROP WHEN THE RING TURNS GREEN', 'DODGE MISSILES, FLAK & JETS', 'FLARES BREAK MISSILE LOCKS', 'BEAT THE SUNRISE'];
+    let top2 = ty + 36;
+    if (LOC.state === 'asking' || LOC.state === 'idle') textC('FINDING YOUR TOWN' + dots, VW / 2, ty + 4, '#ffd24a');
+    else if (HOME.pole) {
+      textC('STARTING AT', VW / 2, ty, '#9ad8ff'); textC('THE NORTH POLE', VW / 2, ty + 8, '#ffd24a', 2);
+      btns.loc = tapLine(LOC.why || 'TAP TO TURN ON LOCATION AND START AT HOME', ty + 24, '#8a9ac0');
+    } else {
+      const big = textW(HOME.name, 2) <= VW - 12; textC('STARTING IN' + (W.live && R === HOME ? ' - ' + W.temp + 'F ' + W.label : ''), VW / 2, ty, '#9ad8ff'); textC(HOME.name, VW / 2, ty + 8, '#ffd24a', big ? 2 : 1);
+      const sy = ty + 24; let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+      if (OSM.on && R === HOME) { textC('REAL STREETS LOADED', VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); top2 += 8; }
       else if (framed) textC('REAL STREETS LOAD ON THE LIVE SITE ONLY', VW / 2, sy, '#ffb04a');
-      else if (OSM.state === 'loading' || OSM.state === 'queued') textC('LOADING YOUR REAL STREETS' + '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), VW / 2, sy, '#ffd24a');
-      else if (OSM.state === 'failed') { const l = OSM.err === 'data' ? 'MAP DATA ERROR - TAP TO RETRY' : 'MAP SERVERS BUSY - TAP TO RETRY'; btns.mapRetry = { x: VW / 2 - textW(l) / 2 - 4, y: sy - 3, w: textW(l) + 8, h: 11 }; textC(l, VW / 2, sy, '#ffb04a'); }
-      else if (OSM.state === 'ready') { const l = 'NO STREETS MAPPED NEARBY - TAP TO RETRY'; btns.mapRetry = { x: VW / 2 - textW(l) / 2 - 4, y: sy - 3, w: textW(l) + 8, h: 11 }; textC(l, VW / 2, sy, '#ffb04a'); }
+      else if (OSM.state === 'loading') textC('LOADING YOUR REAL STREETS' + dots, VW / 2, sy, '#ffd24a');
+      else if (OSM.state === 'failed') btns.mapRetry = tapLine(OSM.err === 'data' ? 'MAP DATA ERROR - TAP TO RETRY' : 'MAP SERVERS BUSY - TAP TO RETRY', sy, '#ffb04a');
+      else if (OSM.state === 'ready') btns.mapRetry = tapLine('NO STREETS MAPPED NEARBY - TAP TO RETRY', sy, '#ffb04a');
     }
-    const top2 = ty + 60 + (S.locMsg ? 9 : 0) + (OSM.on ? 9 : 0); let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
+    let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
     while (lines.length && iy + lines.length * 8 + 30 > VH - 76 - SAFE.b) lines = lines.slice(1);
     lines.forEach((l, i) => textC(l, VW / 2, iy + i * 8, '#cfe0ff'));
     const ctl = 'ontouchstart' in window ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS STEER+CLIMB  SPACE DROP  F FLARE  B BOOST  Q LOOP';
-    const cy2 = iy + lines.length * 8 + 4;
-    textC(ctl, VW / 2, cy2, '#8a9ac0');
-    if (Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO START' : 'PRESS SPACE', VW / 2, cy2 + 12, '#fff', 2);
+    let cy2 = iy + lines.length * 8 + 4;
+    if (cy2 + 24 > VH - SAFE.b - 74) cy2 = top2 - 14; else textC(ctl, VW / 2, cy2, '#8a9ac0'); // short screens: just the start prompt
+    if (S.wait) textC((LOC.state === 'asking' ? 'FINDING YOU' : 'MAPPING YOUR STREETS') + dots, VW / 2, cy2 + 12, '#7dff9a', VW < 200 ? 1 : 2);
+    else if (Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO START' : 'PRESS SPACE', VW / 2, cy2 + 12, '#fff', 2);
     textC('BEST ' + S.best + (S.bestEve ? '   REAL NIGHT BEST ' + S.bestEve : ''), VW / 2, VH - SAFE.b - 40, '#ffd24a');
     textC('RAIN & THUNDER: WEATHER ELEMENTS (CC BY 4.0)', VW / 2, VH - SAFE.b - 30, '#5a6a90');
     textC('LIVE WEATHER: OPEN-METEO.COM', VW / 2, VH - SAFE.b - 23, '#5a6a90');
     textC('SFX & MUSIC: HAP 8-BIT PACK (HUNTER AUDIO)', VW / 2, VH - SAFE.b - 16, '#5a6a90');
     textC('STACKS: SPRITE-STACKING (D. WHITE, MIT)', VW / 2, VH - SAFE.b - 9, '#5a6a90');
     progMenu();
-    if (S.askNow) { // first launch: ask where the player is flying from
-      ctx.fillStyle = 'rgba(5,6,15,0.92)'; ctx.fillRect(0, 0, VW, VH);
-      const cy3 = Math.round(VH * 0.32);
-      textC('WHERE ARE YOU', VW / 2, cy3, '#ffd24a', 2); textC('FLYING FROM?', VW / 2, cy3 + 14, '#ffd24a', 2);
-      textC('NIGHT 1 IS YOUR OWN TOWN, WITH ITS', VW / 2, cy3 + 36, '#cfe0ff'); textC('REAL WEATHER. YOUR PHONE WILL ASK.', VW / 2, cy3 + 44, '#cfe0ff');
-      const w3 = textW('USE MY LOCATION') + 40;
-      btns.ask1 = { x: Math.round(VW / 2 - w3 / 2), y: cy3 + 60, w: w3, h: 14 }; btns.ask2 = { x: btns.ask1.x, y: cy3 + 80, w: w3, h: 14 }; btns.ask3 = { x: btns.ask1.x, y: cy3 + 100, w: w3, h: 14 };
-      for (const [bb, lab, col, bg] of [[btns.ask1, 'USE MY LOCATION', '#0b0a14', '#7dff9a'], [btns.ask2, 'PICK MY TOWN', '#ffd24a', '#1e1a3a'], [btns.ask3, 'SKIP', '#8a9ac0', '#1e1a3a']]) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bb.x - 1, bb.y - 1, bb.w + 2, bb.h + 2); ctx.fillStyle = bg; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); textC(lab, VW / 2, bb.y + 5, col, 1, null); }
-    }
-    if (S.picker) drawPicker();
   } else {
     textC(S.why, VW / 2, y0, '#ff3a4a', k - 1 < 2 ? 2 : k - 1);
     textC('NIGHT ' + S.night + ': ' + R.name, VW / 2, y0 + 26, '#cfe0ff', textW('NIGHT ' + S.night + ': ' + R.name, 2) > VW - 8 ? 1 : 2);
@@ -2597,7 +2544,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   resize(); addEventListener('resize', resize);
   S.mode = 'boot'; LOADP.total = 4; loadTick(0);
   await loadModels(); loadTick(); await loadTeam(); loadTick(); await loadVFX(); loadTick();
-  if (isFinite(PICK.lat) && isFinite(PICK.lon)) { HOME.lat = PICK.lat; HOME.lon = PICK.lon; HOME.cont = contOf(PICK.lat, PICK.lon); if (PICK.city) HOME.city = PICK.city; }
+  if (PICK.gps) Object.assign(HOME, { pole: false, lat: PICK.lat, lon: PICK.lon, cont: contOf(PICK.lat, PICK.lon), city: PICK.city || 'YOUR TOWN' });
   themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive); osmFetch(HOME.lat, HOME.lon);
   buildWorld(HOME); applyWeather();
   P = { x: WS / 2, y: WS / 2, h: 0, vx: 0, vy: 0, hp: 5, maxhp: 5 };

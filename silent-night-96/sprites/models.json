@@ -1147,5 +1147,19 @@
   "target": true,
   "style": "hip",
   "big": false
+ },
+ "north_pole": {
+  "w": 24,
+  "l": 24,
+  "h": 46,
+  "src": "sprites/north_pole.png",
+  "emi": "sprites/north_pole_e.png"
+ },
+ "workshop": {
+  "w": 72,
+  "l": 46,
+  "h": 50,
+  "src": "sprites/workshop.png",
+  "emi": "sprites/workshop_e.png"
  }
 }

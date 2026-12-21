@@ -21,7 +21,7 @@ function osmSync() { const e = OSMC[osmKey(HOME.lat, HOME.lon)]; OSM.key = osmKe
 function osmRetry() { const k = osmKey(HOME.lat, HOME.lon); delete OSMC[k]; osmFetch(HOME.lat, HOME.lon, true); }
 // queue a town; `first` puts it at the front (your home town)
 function osmFetch(lat, lon, first = true) {
-  if (!isFinite(lat) || !isFinite(lon)) return;
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 85) return; // nothing to map at the North Pole
   const key = osmKey(lat, lon); let e = OSMC[key];
   if (e && (e.state === 'ready' || e.state === 'loading')) { osmSync(); return; }
   if (!e) {
@@ -31,7 +31,7 @@ function osmFetch(lat, lon, first = true) {
   e.state = 'queued'; OSM_Q = OSM_Q.filter(k => k !== key); if (first) OSM_Q.unshift(key); else OSM_Q.push(key);
   osmSync(); osmPump();
 }
-function osmFetchTour(regs) { for (const r of regs) { const [la, lo] = osmSpot(r); osmFetch(la, lo, !!r.home); } }
+function osmFetchTour(regs) { for (const r of regs) { if (r.pole) continue; const [la, lo] = osmSpot(r); osmFetch(la, lo, !!r.home); } }
 // ask the public map servers in turn; a 200 answer can still be a refusal (Overpass puts "runtime error" in `remark`)
 async function osmAsk(q) {
   for (const ep of OSM_EP) {

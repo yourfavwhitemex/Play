@@ -2,9 +2,10 @@
 
 A MexGaming game.
 
-Start in your own town (the game asks for your location, or you tap your town from a list), then fly
-Santa's sleigh around the world, dropping presents down lit chimneys while you dodge missiles, flak,
-tanks, jets and war airships. Beat the sunrise. On Christmas Eve, Santa's Real Night unlocks.
+The first night is your own town: the game asks for your location and builds it from real street maps. Without
+location, the run starts where Santa would, at the North Pole. Then you fly the sleigh around the world, dropping
+presents down lit chimneys while you dodge missiles, flak, tanks, jets and war airships. Beat the sunrise. On
+Christmas Eve, Santa's Real Night unlocks.
 
 Play: https://play.victorianuestra.com/silent-night-96/
 
@@ -15,7 +16,7 @@ Play: https://play.victorianuestra.com/silent-night-96/
 | Steer | Left / Right or A / D | Drag on the left side |
 | Drop a present | Space | DROP |
 | Flare | F or Shift | FLARE |
-| Boost | Up or W | BOOST |
+| Boost | B or X | BOOST |
 | Cockpit / overhead view | C | CAM |
 | Pause | P or Esc | II (top left) |
 | Mute | M | Speaker (top right) |
@@ -39,7 +40,7 @@ The world renders at 2x/3x pixel density (smooth sprite stacking, soft light). T
 - **Boost** moved to B / X (or the BOOST button).
 
 ### Animation pass
-- **Sakuga VFX** ([finktheartist/sakuga-vfx](https://github.com/finktheartist/sakuga-vfx), MIT): anime effects ported to the game in `sakuga_port.js`. They include impact rays, star novas, kira sparkles, speed lines, starbursts, corkscrew missile contrails and afterimages, plus the traced katakana sound words (ドン! ヒュン! ポン! ゴゴゴゴ…) in `sprites/sakuga_words.json`.
+- **Sakuga VFX** ([finktheartist/sakuga-vfx](https://github.com/finktheartist/sakuga-vfx), MIT): anime effects ported to the game in `sakuga_port.js`. They include impact rays, star novas, kira sparkles, speed lines, starbursts, corkscrew missile contrails and afterimages.
 - **Pixel Worlds** method ([finktheartist/pixel-worlds](https://github.com/finktheartist/pixel-worlds), MIT): the DROP, LOOP, BOOST and FLARE buttons have small living scenes driven by the game state.
 - **Universal Transition Shader** recipes ([cashew-olddew/Universal-Transition-Shader](https://github.com/cashew-olddew/Universal-Transition-Shader), CC0): star iris, diamond-grid sweep and clock wipe.
 
