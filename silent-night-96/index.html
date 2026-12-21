@@ -287,8 +287,8 @@ function climateOf(h, live) {
   return a > 55 ? 'mild' : 'warm';
 }
 /* ---------- the player's spot, kept on this device so they are only asked once ---------- */
-let PICK = {}; // { gps, lat, lon, city, t: when it was read, off: said no }
-try { const o = JSON.parse(localStorage.getItem('sn96_town') || '{}'); if (o.gps && isFinite(o.lat) && isFinite(o.lon)) PICK = { gps: true, lat: o.lat, lon: o.lon, city: o.city || '', t: o.t || 0 }; else if (o.off) PICK = { off: true }; } catch (e) {}
+let PICK = {}; // { gps, lat, lon: rounded (~100 m), used for map/weather requests; ex, acc: the exact spot, never sent anywhere; city; t: when it was read }
+try { const o = JSON.parse(localStorage.getItem('sn96_town') || '{}'); if (o.gps && isFinite(o.lat) && isFinite(o.lon)) PICK = { gps: true, lat: o.lat, lon: o.lon, city: o.city || '', t: o.t || 0, ex: Array.isArray(o.ex) ? o.ex : null, acc: o.acc || 0 }; } catch (e) {}
 const savePick = () => { try { localStorage.setItem('sn96_town', JSON.stringify(PICK)); } catch (e) {} };
 // the look of the land: live climate when we have it, the closest known town when we don't
 function autoBiome() {
@@ -357,38 +357,37 @@ function contOf(lat, lon) {
   if (lon >= 34) return 'Asia';
   return 'Pacific';
 }
-function setHomeCoords(lat, lon, city) {
+function setHomeCoords(lat, lon, city, ex = null, acc = 0) {
   const t = nearTown(lat, lon, 40);
   Object.assign(HOME, { pole: false, lat, lon, cont: contOf(lat, lon), city: city || (t ? t[0] : 'YOUR TOWN') });
-  Object.assign(PICK, { gps: true, off: false, lat, lon, city: HOME.city, t: Date.now() }); savePick();
+  Object.assign(PICK, { gps: true, lat, lon, ex, acc, city: HOME.city, t: Date.now() }); savePick();
   delete LIVE.HOME; fetchLive(HOME); osmFetch(lat, lon); refreshHome();
 }
 const cleanName = t => String(t || '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').trim().slice(0, 18);
 // LOC.state: 'idle' -> 'asking' -> 'on' (their town) or 'off' (the North Pole)
 const LOC = { state: 'idle', why: '', pending: null };
-function locStart() { // runs by itself the first time the title shows
+function locStart() { // runs by itself every time the game opens: location first, the North Pole only if that fails
   const old = Date.now() - (PICK.t || 0) > 7 * 864e5;
-  if (PICK.gps) { LOC.state = 'on'; if (old) locate(); else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => {}); return; }
-  if (PICK.off) { LOC.state = 'off'; return; } // they said no before: don't nag
+  if (PICK.gps) { LOC.state = 'on'; if (old || !PICK.ex) locate(); else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => {}); return; }
   locate();
 }
-function locate(tapped) {
+function locate(tapped, again) {
   const had = LOC.state === 'on';
   if (!navigator.geolocation) { LOC.state = had ? 'on' : 'off'; return; }
   if (!had) LOC.state = 'asking'; LOC.why = '';
   navigator.geolocation.getCurrentPosition(pos => {
-    LOC.state = 'on'; LOC.pending = [+pos.coords.latitude.toFixed(3), +pos.coords.longitude.toFixed(3)];
+    LOC.state = 'on'; const la = pos.coords.latitude, lo = pos.coords.longitude; LOC.pending = [+la.toFixed(3), +lo.toFixed(3), [+la.toFixed(6), +lo.toFixed(6)], Math.round(pos.coords.accuracy || 0)];
   }, err => {
     if (had) return; // keep the town we already know
+    if (!again && err && err.code !== 1) { locate(tapped, true); return; } // no exact fix: one more try, taking a rough one
     let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
     LOC.state = 'off'; LOC.why = framed ? 'LOCATION WORKS ON THE LIVE SITE ONLY' : err && err.code === 1 ? !tapped ? '' : "LOCATION IS OFF IN YOUR BROWSER'S SETTINGS" : "COULDN'T FIND YOU - TAP TO TRY AGAIN";
-    if (err && err.code === 1 && !framed) { PICK = { off: true }; savePick(); }
-  }, { timeout: 12000, maximumAge: 3600000 });
+  }, { timeout: 10000, maximumAge: again ? 3600000 : 60000, enableHighAccuracy: !again });
 }
 function locApply() { // move home only between runs, never under a flying sleigh
-  if (!LOC.pending) return; const [lat, lon] = LOC.pending; LOC.pending = null;
-  if (!HOME.pole && Math.abs(lat - HOME.lat) < 0.003 && Math.abs(lon - HOME.lon) < 0.003) { PICK.t = Date.now(); savePick(); return; }
-  setHomeCoords(lat, lon);
+  if (!LOC.pending) return; const [lat, lon, ex, acc] = LOC.pending; LOC.pending = null;
+  if (!HOME.pole && Math.abs(lat - HOME.lat) < 0.0015 && Math.abs(lon - HOME.lon) < 0.0015) { Object.assign(PICK, { t: Date.now(), ex, acc }); savePick(); if (S.mode === 'title' && R === HOME && OSM.on) { buildWorld(HOME); bakeClear(); } return; } // same block: keep the map, update the spot
+  setHomeCoords(lat, lon, '', ex, acc);
   // town name for those coordinates (BigDataCloud's free client-side lookup, no key)
   fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`).then(r => r.json()).then(j => {
     const c = cleanName(j.city || j.locality || j.principalSubdivision); if (c && HOME.lat === lat && HOME.lon === lon) { HOME.city = HOME.name = c; PICK.city = c; savePick(); }
@@ -509,7 +508,7 @@ function waterAt(x, y) {
   return isW(bx, by);
 }
 function buildWorld(reg) {
-  OSMW = null; OSM.on = false;
+  OSMW = null; OSM.on = false; MINE = null; OSM_SIGNS = [];
   { const od = osmFor(reg); if (od && osmUsable(od)) { buildWorldOSM(reg, od); return; } } // real map for this stop, if it's downloaded
   R = reg; seed = 1996 + [...reg.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) * 7;
   gDirty = true; gData = null;
@@ -804,8 +803,8 @@ function startNight() {
   // targets spread around the player
   const nt = Math.min(3 + n, 10);
   const pool = houses.filter(h => { const d = dist(h, P); return d > 160 && d < 720; }).sort(() => Math.random() - 0.5);
-  const chosen = [];
-  for (const h of pool) { if (chosen.length >= nt) break; if (chosen.every(c => dist(c, h) > 150)) chosen.push(h); }
+  const chosen = MINE ? [MINE] : []; // your own house is always on the list
+  for (const h of pool) { if (chosen.length >= nt) break; if (h !== MINE && chosen.every(c => dist(c, h) > 150)) chosen.push(h); }
   for (const h of chosen) h.target = true;
   S.targets = chosen.length; S.left = chosen.length;
   S.time = 45 + chosen.length * 13; S.combo = 0;
@@ -826,7 +825,7 @@ function startNight() {
   else for (let i = 0; i < 2 + n; i++) { let p = far(); p.x = Math.round(p.x / BS) * BS; for (let t2 = 0; t2 < 20 && waterAt(p.x, p.y); t2++) { p = far(); p.x = Math.round(p.x / BS) * BS; } enemies.push({ kind: 'tank', x: p.x, y: p.y, dir: Math.random() < .5 ? 1 : 3, h: 0, th: 0, cd: rr(2, 5), r: 12, sp: 16 + n * 2, lastTurn: null }); }
   for (let i = 0; i < 2; i++) { const p = far(); pickups.push({ x: p.x, y: p.y, t: Math.random() * 10 }); }
   S.jetT = Math.max(4, 12 - n); S.ambT = 0;
-  S.banner = R.name; S.bannerT = 3; S.sub = 'NIGHT ' + n + ' - ' + R.sub + ' - ' + S.targets + ' GIFTS';
+  S.banner = R.name; S.bannerT = 3; S.sub = 'NIGHT ' + n + ' - ' + (MINE ? 'YOUR HOUSE IS ON THE LIST' : R.sub) + ' - ' + S.targets + ' GIFTS';
   S.sub2 = W.live ? 'LIVE IN ' + R.city + ': ' + W.temp + 'F ' + W.label : ''; S.dawn = 0;
   S.irisTarget = 1;
   Math.random = realRandom;
@@ -1081,7 +1080,7 @@ function update(dt) {
     cam.a += dt * 0.25; cam.x = WS / 2 + Math.cos(S.t * 0.1) * 300; cam.y = WS / 2 + Math.sin(S.t * 0.1) * 300;
     ambient(dt, cam); updateParts(dt); if (S.mode === 'over') { S.overT += dt; return; }
     if (LOC.state === 'idle') locStart(); locApply();
-    if (S.wait) { S.wait.t += dt; if (!homePending() || S.wait.t > 10) begin(S.wait.eve); }
+    if (S.wait) { if (LOC.state !== 'asking') S.wait.t += dt; if (!homePending() || S.wait.t > 10) begin(S.wait.eve); } // the location check ends by itself; the map gets 10 seconds
     return;
   }
   if (S.mode === 'pause') return;
@@ -1190,8 +1189,9 @@ function update(dt) {
       if (hit && hit.target && !hit.done) {
         hit.done = true; hit.target = false; S.left--;
         S.combo = S.comboT > 0 ? S.combo + 1 : 1; S.comboT = 7;
-        const pts = 100 * S.combo * (S.eve ? 2 : 1) * (dmod('glass') ? 2 : 1); S.score += pts; progGift(PA() < ALT - 10); S.time += 4; S.stats.gifts++; S.stats.combo = Math.max(S.stats.combo, S.combo); S.cookies += S.combo > 2 ? 2 : 1;
-        msg('DELIVERED! +' + pts + (S.combo > 1 ? ' x' + S.combo : ''), hit.cx, hit.cy, '#7dff9a', 30); S.shake = Math.max(S.shake, 2);
+        const pts = (100 * S.combo + (hit === MINE ? 500 : 0)) * (S.eve ? 2 : 1) * (dmod('glass') ? 2 : 1); S.score += pts; progGift(PA() < ALT - 10); S.time += 4; S.stats.gifts++; S.stats.combo = Math.max(S.stats.combo, S.combo); S.cookies += S.combo > 2 ? 2 : 1;
+        if (hit === MINE) { confetti(hit.cx, hit.cy, 60); skNova(hit.cx, hit.cy, 34, { r: 34 }); } else if (hit.st) msg('ON ' + hit.st, hit.cx, hit.cy, '#cfe0ff', 21);
+        msg((hit === MINE ? 'YOUR HOUSE! +' : 'DELIVERED! +') + pts + (S.combo > 1 ? ' x' + S.combo : ''), hit.cx, hit.cy, hit === MINE ? '#ffd24a' : '#7dff9a', hit === MINE ? 42 : 30); S.shake = Math.max(S.shake, 2);
         confetti(hit.cx, hit.cy, 26); pfxAdd('collect', { wx: hit.cx, wy: hit.cy, alt: 26 }); sfx('deliver', 0.85);
         for (let i = 0; i < 10; i++) part({ x: hit.cx, y: hit.cy, alt: 26, va: rr(20, 60), vx: rr(-10, 10), vy: rr(-10, 10), life: 1, col: '#fff', add: true });
         skNova(hit.cx, hit.cy, 30, { r: 18 + 3 * Math.min(4, S.combo) }); for (let q = 0; q < 3; q++) skKira(hit.cx + rr(-18, 18), hit.cy + rr(-12, 12), 30 + rr(6, 26), { life: rr(0.5, 0.9) });
@@ -1674,6 +1674,7 @@ function renderCockpit(k = 0) {
     if (pr) { const r = Math.max(3, Math.min(30, (best ? 8 : 5) * pr[2])); g.strokeStyle = best ? '#4aff7a' : 'rgba(255,255,255,0.7)'; g.lineWidth = 1; g.beginPath(); g.ellipse(Math.round(pr[0]), Math.round(pr[1]), r, r * 0.45, 0, 0, TAU); g.stroke(); if (best && Math.floor(t * 8) % 2) textC('DROP NOW!', pr[0], pr[1] - r - 9, '#4aff7a', 1, '#0b0a14', g); }
     if (bossAim() && Math.floor(t * 8) % 2) textC('DROP ON IT!', VW / 2, hy + 20, '#ff6a5a', 1, '#0b0a14', g);
   }
+  if (OSMW && (S.mode === 'play' || S.mode === 'pause')) osmLabelsCockpit(g);
   for (const m of S.msgs) { const pr = cproj(m.x, m.y, m.alt + 20); if (pr && (m.life > 0.15 || Math.floor(t * 20) % 2)) textC(m.t, pr[0], pr[1], m.col, 1, '#0b0a14', g); }
   if (k > 0.12 && TEAM.im && !P.boomed) { // the camera has pulled out far enough to see Santa's team
     const pr = cproj(P.x, P.y, PA() - (P.altD || 0)); if (pr) { g.globalAlpha = clamp((k - 0.12) / 0.2, 0, 1); drawTeam(g, Math.PI, pr[0], pr[1] - 4 * pr[2] * CK_TEAM, clamp(pr[2] * CK_TEAM, 0.4, 1.6), Math.floor(t * (P.boosting ? 14 : 10)), P.roll * 0.16); g.globalAlpha = 1; }
@@ -1880,7 +1881,7 @@ function renderOverhead() {
   for (const h of houses) if (h.target) {
     const [sx, sy] = proj(h.x, h.y); if (!onScreen(sx, sy, 80)) continue;
     const r = 24 + Math.sin(t * 5) * 3;
-    ctx.strokeStyle = '#4aff7a'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.lineDashOffset = -t * 10;
+    ctx.strokeStyle = h === MINE ? '#ffd24a' : '#4aff7a'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.lineDashOffset = -t * 10;
     ctx.beginPath(); ctx.ellipse(sx, sy, r, r * SQ, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
   // searchlight bases + ground pool drawn in light pass
@@ -1989,6 +1990,7 @@ function renderOverhead() {
   drawVfx(); drawBolts();
   if (!(S.mode === 'clear' && S.clearT > 3)) drawPfx(false);
 
+  if (OSMW && playing) osmLabelsTop();
   // floating messages
   for (const m of S.msgs) { const [sx, sy] = proj(m.x, m.y); if (m.life > 0.15 || Math.floor(t * 20) % 2) textC(m.t, sx, sy - m.alt - 18, m.col); }
   }
@@ -2401,7 +2403,7 @@ function drawHUD() {
   // off-screen pointers
   if (!ck) {
   const tg = houses.filter(h => h.target).sort((a, b) => dist(a, P) - dist(b, P));
-  tg.slice(0, 3).forEach((h, i) => edgeArrow(h.cx, h.cy, i === 0 ? '#4aff7a' : '#2a9a4a', i === 0 ? Math.round(dist(h, P) / 10) + 'M' : ''));
+  tg.slice(0, 3).forEach((h, i) => edgeArrow(h.cx, h.cy, h === MINE ? '#ffd24a' : i === 0 ? '#4aff7a' : '#2a9a4a', h === MINE ? 'HOME' : i === 0 ? Math.round(dist(h, P) / 10) + 'M' : ''));
   for (const m of missiles) edgeArrow(m.x, m.y, '#ff4040');
   for (const w of jetWarns) if (Math.floor(S.t * 10) % 2) edgeArrow(w.x, w.y, '#ffb04a', '!');
   for (const p of pickups) edgeArrow(p.x, p.y, '#fff0c0');
@@ -2424,7 +2426,7 @@ function drawHUD() {
   if (S.combo > 1 && S.comboT > 0) text('COMBO X' + S.combo, 4, 39, '#ffd24a');
   ctx.restore();
   if (OSM.on && (S.mode === 'play' || S.mode === 'pause')) { // map credit while flying a real town
-    const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7 - SAFE.b; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; }
+    const ay = ck ? VH - Math.round(Math.min(VH * 0.22, 64)) - 7 : VH - 7 - SAFE.b; ctx.globalAlpha = 0.75; text('(C) OPENSTREETMAP', 3, ay, '#cfd4ec'); ctx.globalAlpha = 1; const st = osmStreet(); if (st) text(st, 3, ay - 9, '#ffffff'); }
   // altimeter: low = under the radar, high = above the searchlights
   if (S.mode === 'play' || S.mode === 'pause') {
     const ah = Math.round(Math.min(64, VH * 0.16)), ax = 4, ay = Math.round(VH * 0.42 - ah / 2), az = (P.az || 0) + loopAlt();
@@ -2453,7 +2455,7 @@ function drawHUD() {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 22, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(Math.round(joy.x0 + clamp(joy.x - joy.x0, -22, 22)) - 4, Math.round(joy.y0 + clamp(joy.y - joy.y0, -22, 22)) - 4, 8, 8);
   } else if (S.t - (S.playStart || 0) < 8 && 'ontouchstart' in window) {
-    textC('DRAG TO STEER - UP/DOWN TO CLIMB', VW * 0.3, cockpitOn() ? Math.round(VH * 0.5) : VH - 20, 'rgba(255,255,255,0.8)');
+    textC('DRAG TO STEER - UP/DOWN TO CLIMB', VW * 0.3, cockpitOn() ? Math.round(VH * 0.5) : VH - 30 - SAFE.b, 'rgba(255,255,255,0.8)');
   }
   // banner
   if (S.bannerT > 0) {
@@ -2491,7 +2493,7 @@ function drawMenu() {
     } else {
       const big = textW(HOME.name, 2) <= VW - 12; textC('STARTING IN' + (W.live && R === HOME ? ' - ' + W.temp + 'F ' + W.label : ''), VW / 2, ty, '#9ad8ff'); textC(HOME.name, VW / 2, ty + 8, '#ffd24a', big ? 2 : 1);
       const sy = ty + 24; let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-      if (OSM.on && R === HOME) { textC('REAL STREETS LOADED', VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); top2 += 8; }
+      if (OSM.on && R === HOME) { textC(MINE ? 'YOUR REAL STREETS + YOUR HOUSE' : 'REAL STREETS LOADED', VW / 2, sy, '#7dff9a'); textC('MAP DATA (C) OPENSTREETMAP CONTRIBUTORS', VW / 2, sy + 8, '#8a9ac0'); top2 += 8; }
       else if (framed) textC('REAL STREETS LOAD ON THE LIVE SITE ONLY', VW / 2, sy, '#ffb04a');
       else if (OSM.state === 'loading') textC('LOADING YOUR REAL STREETS' + dots, VW / 2, sy, '#ffd24a');
       else if (OSM.state === 'failed') btns.mapRetry = tapLine(OSM.err === 'data' ? 'MAP DATA ERROR - TAP TO RETRY' : 'MAP SERVERS BUSY - TAP TO RETRY', sy, '#ffb04a');
@@ -2503,7 +2505,7 @@ function drawMenu() {
     const ctl = 'ontouchstart' in window ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS STEER+CLIMB  SPACE DROP  F FLARE  B BOOST  Q LOOP';
     let cy2 = iy + lines.length * 8 + 4;
     if (cy2 + 24 > VH - SAFE.b - 74) cy2 = top2 - 14; else textC(ctl, VW / 2, cy2, '#8a9ac0'); // short screens: just the start prompt
-    if (S.wait) textC((LOC.state === 'asking' ? 'FINDING YOU' : 'MAPPING YOUR STREETS') + dots, VW / 2, cy2 + 12, '#7dff9a', VW < 200 ? 1 : 2);
+    if (S.wait) textC((LOC.state === 'asking' ? 'FINDING YOU' : 'MAPPING YOUR STREETS') + dots, VW / 2, cy2 + 12, '#7dff9a', VW < 200 ? 1 : 2), textC('ontouchstart' in window ? 'TAP AGAIN TO START NOW' : 'SPACE AGAIN TO START NOW', VW / 2, cy2 + 26, '#8a9ac0');
     else if (Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO START' : 'PRESS SPACE', VW / 2, cy2 + 12, '#fff', 2);
     textC('BEST ' + S.best + (S.bestEve ? '   REAL NIGHT BEST ' + S.bestEve : ''), VW / 2, VH - SAFE.b - 40, '#ffd24a');
     textC('RAIN & THUNDER: WEATHER ELEMENTS (CC BY 4.0)', VW / 2, VH - SAFE.b - 30, '#5a6a90');

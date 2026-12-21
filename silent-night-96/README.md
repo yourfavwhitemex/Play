@@ -2,7 +2,8 @@
 
 A MexGaming game.
 
-The first night is your own town: the game asks for your location and builds it from real street maps. Without
+The first night is your own town: the game asks for your location and builds it from real street maps, with
+your street names and your own house on the delivery list. Your exact spot stays on your device. Without
 location, the run starts where Santa would, at the North Pole. Then you fly the sleigh around the world, dropping
 presents down lit chimneys while you dodge missiles, flak, tanks, jets and war airships. Beat the sunrise. On
 Christmas Eve, Santa's Real Night unlocks.
