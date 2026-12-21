@@ -26,32 +26,87 @@ function osmFetch(lat, lon, first = true) {
   if (e && (e.state === 'ready' || e.state === 'loading')) { osmSync(); return; }
   if (!e) {
     e = OSMC[key] = { state: 'queued', data: null, lat, lon };
-    try { const c = JSON.parse(localStorage.getItem('sn96_osm_' + key) || 'null'); if (c && c.v === 3) { e.data = c.d; e.state = 'ready'; osmSync(); osmReady(key); return; } } catch (er) {}
+    try { const c = JSON.parse(localStorage.getItem('sn96_osm_' + key) || 'null'); if (c && c.v === 3) { if (osmUsable(c.d)) { e.data = c.d; e.state = 'ready'; osmSync(); osmReady(key); return; } localStorage.removeItem('sn96_osm_' + key); } } catch (er) {}
   }
   e.state = 'queued'; OSM_Q = OSM_Q.filter(k => k !== key); if (first) OSM_Q.unshift(key); else OSM_Q.push(key);
   osmSync(); osmPump();
 }
 function osmFetchTour(regs) { for (const r of regs) { const [la, lo] = osmSpot(r); osmFetch(la, lo, !!r.home); } }
+// ask the public map servers in turn; a 200 answer can still be a refusal (Overpass puts "runtime error" in `remark`)
+async function osmAsk(q) {
+  for (const ep of OSM_EP) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (!j || !Array.isArray(j.elements) || /error|timed out|out of memory/i.test(j.remark || '')) continue;
+      return j;
+    } catch (er) {} finally { clearTimeout(tm); }
+  }
+  return null;
+}
+function osmQuery(lat, lon) {
+  const half = WS / 2 / OSM_SC + 25, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
+  const bb = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(6)).join(',');
+  return `[out:json][timeout:30];(way["highway"](${bb});way["building"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"~"^(water|wood|scrub|sand|beach|grassland|heath|bare_rock|coastline)$"](${bb});way["amenity"~"^(parking|school)$"](${bb});way["waterway"~"^(river|canal|stream|drain|ditch|riverbank)$"](${bb});relation["natural"="water"](${bb});relation["leisure"="park"](${bb});relation["natural"="wood"](${bb});node["natural"="tree"](${bb}););out geom qt;`;
+}
+// The map is only about 510 m across, so a town's centre point can land in open desert or a car park.
+// Find the closest cluster of residential streets and fly there instead.
+async function osmNearest(lat, lon) {
+  const kx = 111.32 * Math.cos(lat * Math.PI / 180), ky = 110.54;
+  for (const rad of [3000, 10000]) {
+    const j = await osmAsk(`[out:json][timeout:25];way["highway"~"^(residential|living_street)$"](around:${rad},${lat.toFixed(5)},${lon.toFixed(5)});out ids center qt 5000;`);
+    if (!j) return null;
+    const pts = j.elements.filter(e => e.center).map(e => [(e.center.lon - lon) * kx, (e.center.lat - lat) * ky]);
+    const C = 0.2, cell = new Map(), ck = (x, y) => Math.floor(x / C) + ',' + Math.floor(y / C);
+    for (const q of pts) { const k = ck(q[0], q[1]); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(q); }
+    let best = null, bs = -Infinity;
+    for (const q of pts) {
+      let n = 0; for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) for (const o of cell.get(ck(q[0] + ox * C, q[1] + oy * C)) || []) if (Math.abs(o[0] - q[0]) < 0.24 && Math.abs(o[1] - q[1]) < 0.24) n++;
+      if (n < 6) continue;
+      const sc = Math.min(n, 14) - Math.hypot(q[0], q[1]) * 2; if (sc > bs) { bs = sc; best = q; }
+    }
+    if (best) return [lat + best[1] / ky, lon + best[0] / kx];
+  }
+  return null;
+}
+// Many towns have their streets mapped but not their buildings: line the real residential streets with houses.
+function osmFillHomes(d) {
+  if (d.bldg.filter(b => osmHouseish(b[0])).length >= 12) return d;
+  const all = []; for (const [t, f, p] of d.roads) { const w = OSM_DRIVE[t]; if (w) osmWalk(p, 12, (x, y) => all.push([x, y, w / 2 + 19])); }
+  const taken = d.bldg.map(b => { const [x, y] = osmCentroid(b[2]); return [x, y, Math.sqrt(osmArea(b[2])) / 2 + 22]; });
+  const wet = d.areas.filter(a => a[0] !== 'resid' && a[0] !== 'scrub' && a[0] !== 'sand').map(a => a[1]);
+  let sd = 1996; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (const [t, f, p] of d.roads) {
+    if (!/^(residential|living_street|unclassified)$/.test(t)) continue;
+    osmWalk(p, t === 'unclassified' ? 110 : 52, (x, y, dx, dy) => { for (const sdn of [-1, 1]) {
+      if (rn() < 0.1) continue;
+      const off = OSM_DRIVE[t] / 2 + 27, cx = x - dy * off * sdn, cy = y + dx * off * sdn;
+      if (cx < 24 || cy < 24 || cx > WS - 24 || cy > WS - 24) continue;
+      if (all.some(q => Math.hypot(q[0] - cx, q[1] - cy) < q[2]) || taken.some(q => Math.hypot(q[0] - cx, q[1] - cy) < q[2] + 2) || wet.some(q => osmInPoly(q, cx, cy))) continue;
+      const a = (rn() < 0.35 ? 23 : 18), b = 16, c = (u, v) => [Math.round(cx + dx * u - dy * v), Math.round(cy + dy * u + dx * v)];
+      d.bldg.push(['house', 1, [...c(-a, -b), ...c(a, -b), ...c(a, b), ...c(-a, b), ...c(-a, -b)]]); taken.push([cx, cy, 38]);
+    } });
+  }
+  return d;
+}
 async function osmPump() { // one download at a time, so the public map servers aren't hammered
   if (OSM_BUSY || !OSM_Q.length) return; OSM_BUSY = true;
-  const key = OSM_Q.shift(), e = OSMC[key]; e.state = 'loading'; osmSync();
-  const { lat, lon } = e, half = WS / 2 / OSM_SC + 25, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
-  const bb = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(6)).join(',');
-  const q = `[out:json][timeout:30];(way["highway"](${bb});way["building"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"~"^(water|wood|scrub|sand|beach|grassland|heath|bare_rock|coastline)$"](${bb});way["amenity"~"^(parking|school)$"](${bb});way["waterway"~"^(river|canal|stream|drain|ditch|riverbank)$"](${bb});relation["natural"="water"](${bb});relation["leisure"="park"](${bb});relation["natural"="wood"](${bb});node["natural"="tree"](${bb}););out geom qt;`;
-  let ok = false;
-  for (const ep of OSM_EP) {
-    try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
-      const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
-      clearTimeout(tm); if (!r.ok) continue;
-      const j = await r.json();
-      try { e.data = osmCompact(j, lat, lon); } catch (er2) { console.warn('map data', er2); e.err = 'data'; break; } // a server answered; the data itself tripped us up
-      e.state = 'ready'; e.err = null; ok = true;
-      osmStore(key, e.data); break;
-    } catch (er) {}
-  }
-  if (!ok) e.state = 'failed';
-  osmSync(); if (ok) osmReady(key);
+  const key = OSM_Q.shift(), e = OSMC[key], { lat, lon } = e; e.state = 'loading'; e.err = null; osmSync();
+  try {
+    let j = await osmAsk(osmQuery(lat, lon));
+    if (!j) e.state = 'failed';
+    else {
+      let d = osmFillHomes(osmCompact(j, lat, lon));
+      if (!osmUsable(d)) {
+        const near = await osmNearest(lat, lon);
+        if (near && (j = await osmAsk(osmQuery(near[0], near[1])))) { const d2 = osmFillHomes(osmCompact(j, near[0], near[1])); if (osmUsable(d2)) d = d2; }
+      }
+      e.data = d; e.state = 'ready'; if (osmUsable(d)) osmStore(key, d); // a thin map is never kept, so the next visit tries again
+    }
+  } catch (er) { console.warn('map data', er); e.state = 'failed'; e.err = 'data'; }
+  osmSync(); if (e.state === 'ready') osmReady(key);
   OSM_BUSY = false; setTimeout(osmPump, 400);
 }
 function osmStore(key, d) { // keep each town on the device; drop the oldest ones if storage is full

@@ -2540,7 +2540,7 @@ function drawMenu() {
       else if (framed) textC('REAL STREETS LOAD ON THE LIVE SITE ONLY', VW / 2, sy, '#ffb04a');
       else if (OSM.state === 'loading' || OSM.state === 'queued') textC('LOADING YOUR REAL STREETS' + '...'.slice(0, 1 + Math.floor(S.t * 3) % 3), VW / 2, sy, '#ffd24a');
       else if (OSM.state === 'failed') { const l = OSM.err === 'data' ? 'MAP DATA ERROR - TAP TO RETRY' : 'MAP SERVERS BUSY - TAP TO RETRY'; btns.mapRetry = { x: VW / 2 - textW(l) / 2 - 4, y: sy - 3, w: textW(l) + 8, h: 11 }; textC(l, VW / 2, sy, '#ffb04a'); }
-      else if (OSM.state === 'ready') textC('NOT ENOUGH MAP DATA HERE - CLASSIC TOWN', VW / 2, sy, '#8a9ac0');
+      else if (OSM.state === 'ready') { const l = 'NO STREETS MAPPED NEARBY - TAP TO RETRY'; btns.mapRetry = { x: VW / 2 - textW(l) / 2 - 4, y: sy - 3, w: textW(l) + 8, h: 11 }; textC(l, VW / 2, sy, '#ffb04a'); }
     }
     const top2 = ty + 60 + (S.locMsg ? 9 : 0) + (OSM.on ? 9 : 0); let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
     while (lines.length && iy + lines.length * 8 + 30 > VH - 76 - SAFE.b) lines = lines.slice(1);
