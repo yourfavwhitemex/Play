@@ -7,8 +7,8 @@
 <meta name="description" content="Deliver presents from your own town around the world before sunrise, in sprite-stacked late-'90s pixel art. A MexGaming game.">
 <meta property="og:title" content="SILENT NIGHT '96">
 <meta property="og:description" content="Start in your own town, dodge missiles, flak and jets, and beat the sunrise.">
-<meta property="og:image" content="https://play.victorianuestra.com/silent-night-96/og-image.png">
-<meta property="og:url" content="https://play.victorianuestra.com/silent-night-96/">
+<meta property="og:image" content="https://silentnight.victorianuestra.com/og-image.png">
+<meta property="og:url" content="https://silentnight.victorianuestra.com/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -27,11 +27,25 @@
 </head>
 <body>
 <div id="safe"></div>
-<canvas id="c"></canvas>
+<canvas id="c" tabindex="0" style="outline:none" aria-label="SILENT NIGHT '96, a flying game. Arrow keys fly, Space drops presents."></canvas>
+<script>
+// players arriving from the old address bring their save along (levels, trophies, best scores); an existing save here always wins
+(function () {
+  const m = /^#save=([\w-]+)$/.exec(location.hash); if (!m) return;
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  try {
+    if (localStorage.getItem('sn96_prof')) return;
+    const o = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+    for (const k of ['sn96_prof', 'sn96_best', 'sn96_best_eve', 'sn96_tut', 'sn96_mute', 'sn96_view']) if (typeof o[k] === 'string' && o[k].length < 20000) localStorage.setItem(k, o[k]);
+  } catch (e) {}
+})();
+</script>
 <script src="pixelfx.js"></script>
 <script src="sakuga_port.js"></script>
 <script src="osm_town.js"></script>
 <script src="progression.js"></script>
+<script src="takeoff.js"></script>
+<script src="controls.js"></script>
 <script>
 /* SILENT NIGHT '96
    Fake-3D sprite stacks sculpted with the sprite-stacking skill (github.com/danielwh2/sprite-stacking, MIT, Daniel White):
@@ -840,6 +854,9 @@ function startNight() {
 }
 
 /* ---------------- input ---------------- */
+// phone controls or keyboard hints: whatever the player touched last
+let UI_TOUCH = 'ontouchstart' in window && !(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+const touchUI = () => UI_TOUCH;
 const keys = {};
 const input = { turn: 0, drop: false, flare: false, boost: false, loop: false };
 let joy = null; const btns = {}; const ptrBtn = {};
@@ -851,41 +868,27 @@ function layoutButtons() {
   btns.loop = { x: VW - m - sm, y: btns.boost.y - 4 - sm, w: sm, h: sm, label: 'LOOP', col: '#8a4ad8' };
   btns.mute = { x: VW - 18 - SAFE.r, y: 22 + SAFE.t, w: 14, h: 10, label: '', col: '#333' };
   btns.cam = { x: btns.flare.x, y: btns.flare.y - 4 - sm, w: sm, h: sm, label: 'CAM', col: '#3a8a5a' }; // with the other controls
+  if (!touchUI()) layoutKeys();
 }
-addEventListener('keydown', e => {
-  keys[e.code] = true; audioUnlock();
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (e.code === 'KeyM') toggleMute();
-  if (S.mode === 'splash') { S.mode = 'title'; return; }
-  if ((e.code === 'KeyC' || e.code === 'KeyV') && (S.mode === 'play' || S.mode === 'pause')) { toggleView(); return; }
-  if (S.mode === 'shop') { if (/^Digit[1-6]$/.test(e.code)) buy(+e.code.slice(5) - 1); if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); leaveShop(); } return; }
-  if (S.mode === 'ending' && S.endT > 4) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); keepFlying(); } if (e.code === 'Escape') toTitle(); return; }
-  if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'play') S.mode = 'pause'; else if (S.mode === 'pause') S.mode = 'play'; }
-  if (e.code === 'KeyS' && (S.mode === 'over' || S.mode === 'ending')) { shareRun(); return; }
-  if (e.code === 'KeyE' && S.mode === 'title' && eveInfo().isEve) { S.daily = null; begin(true); return; }
-  if (S.mode === 'title' && PANEL.open) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') PANEL.open = null; return; }
-  if ((e.code === 'Space' || e.code === 'Enter') && (S.mode === 'title' || S.mode === 'over')) { S.daily = null; begin(S.mode === 'over' ? S.eve : false); }
-  if (e.code === 'Space' && S.mode === 'play') input.drop = true;
-  if (['KeyQ', 'KeyE', 'KeyL'].includes(e.code) && S.mode === 'play') input.loop = true;
-  if (['KeyF', 'ShiftLeft', 'ShiftRight', 'KeyZ'].includes(e.code) && S.mode === 'play') input.flare = true;
-});
-addEventListener('keyup', e => { keys[e.code] = false; });
 const toView = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH }; };
 const inB = (b, p) => b && p.x >= b.x - 3 && p.x <= b.x + b.w + 3 && p.y >= b.y - 3 && p.y <= b.y + b.h + 3;
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); audioUnlock(); const p = toView(e);
+  e.preventDefault(); try { cv.focus({ preventScroll: true }); } catch (er) {} audioUnlock(); const p = toView(e);
+  { const tch = e.pointerType === 'touch' || e.pointerType === 'pen'; if (tch !== UI_TOUCH) { UI_TOUCH = tch; layoutButtons(); } }
   if (inB(btns.mute, p)) { toggleMute(); return; }
   if (S.mode === 'splash') { S.mode = 'title'; return; }
+  if (S.mode === 'takeoff') { takeoffSkip(); return; }
   if ((S.mode === 'play' || S.mode === 'pause') && inB(btns.cam, p)) { btns.cam.pressT = S.t; toggleView(); return; }
   if (S.mode === 'title' && !S.wait && progTap(p)) return;
   if (S.mode === 'title' && !PANEL.open && btns.eve && inB(btns.eve, p)) { S.daily = null; begin(true); return; }
   if (S.mode === 'over' && inB(btns.share, p)) { shareRun(); return; }
+  if (S.mode === 'over' && S.overT > 1 && btns.overTitle && inB(btns.overTitle, p)) { toTitle(); return; }
   if (S.mode === 'title' && btns.mapRetry && inB(btns.mapRetry, p)) { osmRetry(); return; }
   if (S.mode === 'title' && btns.loc && inB(btns.loc, p)) { sfx('drop', 0.5); locate(true); return; }
   if (S.mode === 'title' || S.mode === 'over') { S.daily = null; if (S.overT === undefined || S.overT > 1) begin(S.mode === 'over' ? S.eve : false); return; }
   if (S.mode === 'shop') { shopTap(p); return; }
   if (S.mode === 'ending') { endTap(p); return; }
-  if (S.mode === 'pause') { S.mode = 'play'; return; }
+  if (S.mode === 'pause') { if (inB(btns.quit, p)) toTitle(); else S.mode = 'play'; return; }
   if (TUT.on && btns.tutSkip && inB(btns.tutSkip, p) && S.mode === 'play') { tutEnd(true); return; }
   if (p.x < 26 && p.y < 34 + SAFE.t && S.mode === 'play') { S.mode = 'pause'; return; }
   for (const k of ['drop', 'flare', 'boost', 'loop']) if (inB(btns[k], p)) {
@@ -898,9 +901,10 @@ cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) { c
 const endPtr = e => { if (joy && e.pointerId === joy.id) joy = null; const k = ptrBtn[e.pointerId]; if (k) { btns[k].down = false; delete ptrBtn[e.pointerId]; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') S.mode = 'pause'; });
-// start pressed: give the location and the street map a moment to arrive (a second press skips the wait)
-const homePending = () => LOC.state === 'asking' || LOC.pending || (!HOME.pole && OSM.state === 'loading');
-function begin(eve) { if (S.mode === 'title' && !S.wait && homePending()) { S.wait = { eve, t: 0 }; sfx('drop', 0.5); return; } S.wait = null; startFromMenu(eve); }
+// start pressed: give the location a moment to arrive (a second press skips the wait). With a home town known, the
+// takeoff cutscene plays and covers the street-map download; without one the run starts at the North Pole right away.
+const homePending = () => LOC.state === 'asking' || LOC.pending;
+function begin(eve) { if (S.mode === 'title' && !S.wait && homePending()) { S.wait = { eve, t: 0 }; sfx('drop', 0.5); return; } S.wait = null; if (S.mode === 'title' && !HOME.pole) takeoffStart(eve); else startFromMenu(eve); }
 function startFromMenu(eve) { locApply(); S.wait = null; wakeOn(); if (eve) award('eve'); let seen = '1'; try { seen = localStorage.getItem('sn96_tut'); } catch (e) {} if (!seen && !eve && !S.daily) setTimeout(tutStart, 0); else TUT.on = false; S.eve = !!eve; sfx('start', 0.7); newGame(); S.mode = 'play'; S.iris = 0; S.irisTarget = 1; S.trans = 'star'; music('night'); }
 
 /* ---------------- VFX strips from the sprite-stacking skill (vfx.py) ---------------- */
@@ -1020,7 +1024,7 @@ function msg(t, x, y, col = '#fff', alt = ALT) { S.msgs.push({ t, x, y, alt, col
    Runs once (or until skipped): the clock stops, enemies hold fire, and each step waits for the player to do it.
    Practice missiles can't hurt you. */
 const TUT = { on: false, step: 0, t: 0, prog: 0, flared: false, cam: false, spawned: false };
-const tutTouch = () => 'ontouchstart' in window;
+const tutTouch = () => touchUI();
 const TUT_STEPS = [
   { txt: () => tutTouch() ? 'DRAG ON THE LEFT TO STEER' : 'ARROW KEYS TO STEER', sub: 'TURN LEFT AND RIGHT', done: () => TUT.prog > 1.1 },
   { txt: () => 'FOLLOW THE GREEN ARROW', sub: 'TO A HOUSE WITH ITS LIGHTS ON', done: () => houses.some(h => h.target && dist(h, P) < 150) },
@@ -1055,7 +1059,7 @@ function drawTut() {
   ctx.strokeStyle = 'rgba(255,210,74,0.8)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
   textC(st.txt(), VW / 2, y + 6, '#ffd24a'); textC(st.sub, VW / 2, y + 15, '#cfe0ff');
   for (let i = 0; i < TUT_STEPS.length; i++) { ctx.fillStyle = i < TUT.step ? '#ffd24a' : i === TUT.step ? '#ffffff' : '#3a3a5a'; ctx.fillRect(Math.round(VW / 2 - TUT_STEPS.length * 3 + i * 6), y + 24, 4, 2); }
-  btns.tutSkip = { x: x + w - 26, y: y + h + 3, w: 26, h: 9 }; textC('SKIP >', x + w - 13, y + h + 4, '#8a9ac0');
+  btns.tutSkip = { x: x + w - 26, y: y + h + 3, w: 26, h: 9 }; textC(touchUI() ? 'SKIP >' : 'ENTER: SKIP', x + w - (touchUI() ? 13 : 22), y + h + 4, '#8a9ac0');
   // point at the control this step needs
   const b = st.btn && btns[st.btn];
   if (b) { const pulse = 2 + Math.sin(t * 8) * 2, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = Math.min(b.w, b.h) / 2 + 3 + pulse;
@@ -1084,6 +1088,7 @@ function update(dt) {
     return;
   }
   if (S.mode === 'pause') return;
+  if (S.mode === 'takeoff') { takeoffUpdate(dt); return; }
   if (S.mode === 'splash') { S.splashT = (S.splashT || 0) + dt; if (S.splashT > 2.6) S.mode = 'title'; return; }
   if (S.mode === 'shop' || S.mode === 'ending') { if (S.mode === 'ending') S.endT += dt; updateParts(dt); return; }
   if (S.mode === 'clear') {
@@ -1100,7 +1105,7 @@ function update(dt) {
   let turn = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0);
   if (joy) turn = clamp((joy.x - joy.x0) / 22, -1, 1);
   if (TUT.on && TUT.step === 0 && Math.abs(turn) > 0.2) TUT.prog += dt;
-  const wantBoost = keys.KeyB || keys.KeyX || btns.boost.down;
+  const wantBoost = keys.KeyB || keys.KeyX || keys.ShiftLeft || keys.ShiftRight || btns.boost.down;
   // climb / dive: up-down keys, or drag up/down on the left side
   let climb = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
   if (joy) climb = clamp(-(joy.y - joy.y0) / 22, -1, 1);
@@ -1693,7 +1698,7 @@ function addGlowTo(g, col, x, y, r, a) { r = Math.max(2, Math.round(r)); g.globa
 // the sleigh's front: reindeer ahead, reins, and a dashboard of live pixel instruments
 let DASH_MOVING = false;
 function drawDash() {
-  const t = S.t, touch = 'ontouchstart' in window, dashH = Math.round(Math.min(VH * 0.22, 64)), top = VH - dashH;
+  const t = S.t, dashH = Math.round(Math.min(VH * 0.22, 64)), top = VH - dashH;
   const gal = Math.floor(t * (P.boosting ? 14 : 9)) % 4, bob = [0, 1, 0, -1][gal];
   // reindeer team (rear view)
   const deer = (x, y, sc, rudolph, ph) => {
@@ -1724,7 +1729,7 @@ function drawDash() {
   for (let x = 6; x < VW; x += 16) { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x, top + 8, 2, 2); }
   ctx.fillStyle = '#2a1a14'; ctx.fillRect(4, top + 12, VW - 8, dashH - 15); ctx.fillStyle = '#3a2418'; ctx.fillRect(5, top + 13, VW - 10, 2);
   // instruments: on a phone they stay left of the big buttons
-  const span = [0.03, Math.max(0.3, (btns.flare.x - 6) / VW)];
+  const span = [0.03, Math.max(0.3, (Math.min(btns.flare.x, btns.cam.x) - 6) / VW)];
   const list = ['speed', 'tilt', 'compass', 'radar', 'gifts']; while (list.length > 3 && (span[1] - span[0]) * VW / list.length < 34) list.splice(list.indexOf(list.includes('gifts') ? 'gifts' : 'tilt'), 1);
   const slotW = (span[1] - span[0]) * VW / list.length, r = Math.max(7, Math.min(Math.floor((dashH - 22) / 2), Math.floor(slotW / 2) - 3)), cy = top + 14 + r + 1;
   list.forEach((k, i) => {
@@ -1750,7 +1755,7 @@ function drawDash() {
   });
   // boost pill, flares and cookies across the top of the dash
   const bw = Math.round(VW * 0.26), bx = Math.round(VW / 2 - bw / 2), by = top + 3;
-  if (!touch || true) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = '#1a2a4a'; ctx.fillRect(bx, by, bw, 3); ctx.fillStyle = P.boosting ? '#8ad0ff' : '#3a8ad8'; ctx.fillRect(bx, by, Math.round(bw * P.boost), 3); }
+  { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = '#1a2a4a'; ctx.fillRect(bx, by, bw, 3); ctx.fillStyle = P.boosting ? '#8ad0ff' : '#3a8ad8'; ctx.fillRect(bx, by, Math.round(bw * P.boost), 3); }
   for (let i = 0; i < flareCap(); i++) { ctx.fillStyle = '#0b0a14'; ctx.fillRect(bx - 8 - i * 6, by - 1, 5, 5); ctx.fillStyle = i < P.flares ? '#ffb04a' : '#3a3040'; ctx.fillRect(bx - 7 - i * 6, by, 3, 3); }
   if (!DASH_MOVING) {
   text('GIFTS ' + (S.targets - S.left) + '/' + S.targets, 4, 22, '#7dff9a');
@@ -1786,7 +1791,7 @@ const bestKey = () => S.eve ? 'sn96_best_eve' : 'sn96_best';
 try { S.bestEve = +localStorage.getItem('sn96_best_eve') || 0; } catch (e) { S.bestEve = 0; }
 
 /* ---------------- share card: a pixel picture of the run ---------------- */
-const GAME_URL = 'https://play.victorianuestra.com/silent-night-96/';
+const GAME_URL = 'https://silentnight.victorianuestra.com/';
 function makeCard() {
   const W2 = 240, H2 = 126, c = document.createElement('canvas'); c.width = W2; c.height = H2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const bands = ['#0d1030', '#141842', '#1c2052', '#262862', '#322e6a']; bands.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 18, W2, 19); });
@@ -2002,6 +2007,7 @@ function render() {
   ctx.setTransform(HD, 0, 0, HD, 0, 0); ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#0d1024'; ctx.fillRect(0, 0, VW, VH);
   if (S.mode === 'splash') { drawSplash(); return; }
+  if (S.mode === 'takeoff') { drawTakeoff(); return; }
   const playing = S.mode === 'play' || S.mode === 'clear' || S.mode === 'pause';
   const kc = crane();
   if (kc <= 0.001) renderCockpit(0);
@@ -2044,12 +2050,13 @@ function render() {
   if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#e8f0ff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; flash = Math.max(0, flash - 0.06) * (Math.random() < 0.1 ? 1.4 : 1); }
 
   if (playing) { drawHUD(); drawTut(); drawResults(); } else if (S.mode === 'title' || S.mode === 'over') drawMenu();
+  if (S.mode === 'title' || S.mode === 'over' || S.mode === 'pause') drawNav();
   drawToasts(S.lastDt || 0.016);
   // transitions (Universal-Transition-Shader recipes): iris, star iris, diamond grid sweep, 4-sector clock wipe
   if (S.iris < 0.995) drawTransition(S.iris, S.trans || 'iris', VW / 2, anchorY - ALT);
   if (S.mode === 'clear' && S.clearT > 3) drawRoute();
-  if (S.mode === 'shop') drawShop();
-  if (S.mode === 'ending') drawEnding();
+  if (S.mode === 'shop') { drawShop(); drawNav(); }
+  if (S.mode === 'ending') { drawEnding(); drawNav(); }
 }
 /* ---- route screen: PixelSpace-style nebula (Nebulae shader ported from github.com/Deep-Fold/PixelSpace, MIT) + a pixel Earth ---- */
 let nebula = null;
@@ -2450,11 +2457,11 @@ function drawHUD() {
   if (S.spotted) textC('SPOTTED', VW / 2, 32, '#cfe0ff');
   if (S.turnBack) textC('TURN BACK', VW / 2, VH * 0.4, '#ffb04a', 2);
   // buttons + joystick
-  sleekButton('drop', btns.drop, input.dropFlash || S.aimBest); sleekButton('flare', btns.flare, btns.flare.down); sleekButton('boost', btns.boost, btns.boost.down || P.boosting); sleekButton('loop', btns.loop, btns.loop.down || !!P.loopT); btns.cam.down = S.t - (btns.cam.pressT || -9) < 0.12; sleekButton('cam', btns.cam, cockpitOn());
+  if (!touchUI()) drawKeys(); else { sleekButton('drop', btns.drop, input.dropFlash || S.aimBest); sleekButton('flare', btns.flare, btns.flare.down); sleekButton('boost', btns.boost, btns.boost.down || P.boosting); sleekButton('loop', btns.loop, btns.loop.down || !!P.loopT); btns.cam.down = S.t - (btns.cam.pressT || -9) < 0.12; sleekButton('cam', btns.cam, cockpitOn()); }
   if (joy) {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 22, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(Math.round(joy.x0 + clamp(joy.x - joy.x0, -22, 22)) - 4, Math.round(joy.y0 + clamp(joy.y - joy.y0, -22, 22)) - 4, 8, 8);
-  } else if (S.t - (S.playStart || 0) < 8 && 'ontouchstart' in window) {
+  } else if (S.t - (S.playStart || 0) < 8 && touchUI()) {
     textC('DRAG TO STEER - UP/DOWN TO CLIMB', VW * 0.3, cockpitOn() ? Math.round(VH * 0.5) : VH - 30 - SAFE.b, 'rgba(255,255,255,0.8)');
   }
   // banner
@@ -2464,13 +2471,12 @@ function drawHUD() {
     textC(S.banner, VW / 2, y, '#ffd24a', 2); textC(S.sub || '', VW / 2, y + 14, '#cfe0ff'); if (S.sub2 && S.mode !== 'clear') textC(S.sub2, VW / 2, y + 21, '#9ad8ff');
   }
   if (S.mode === 'pause') {
-    ctx.fillStyle = 'rgba(5,6,15,0.75)'; ctx.fillRect(0, 0, VW, VH);
-    textC('PAUSED', VW / 2, VH * 0.4, '#fff', 3); textC('TAP OR P TO RESUME', VW / 2, VH * 0.4 + 22, '#cfe0ff');
+    drawPause();
   } else { text('II', 6, 42 + (S.combo > 1 ? 8 : 0), 'rgba(255,255,255,0.6)'); }
 }
 function drawMenu() {
   ctx.fillStyle = 'rgba(5,6,15,0.45)'; ctx.fillRect(0, 0, VW, VH);
-  const k = VW < 300 ? 3 : 4, y0 = Math.round(VH * 0.16);
+  const low = VH < 300, k = VW < 300 || (low && S.mode === 'title') ? 3 : 4, y0 = low && S.mode === 'title' ? 16 : Math.round(VH * 0.16); // short, wide screens get a tighter title
   if (S.mode === 'title') {
     textC('SILENT', VW / 2, y0, '#ffffff', k + 1, '#7a1a24');
     textC("NIGHT '96", VW / 2, y0 + (k + 1) * 6 + 2, '#ff3a4a', k + 1, '#2a0a10');
@@ -2502,11 +2508,12 @@ function drawMenu() {
     let iy = Math.round(Math.max(top2, Math.min(VH * 0.56, VH - 112)));
     while (lines.length && iy + lines.length * 8 + 30 > VH - 76 - SAFE.b) lines = lines.slice(1);
     lines.forEach((l, i) => textC(l, VW / 2, iy + i * 8, '#cfe0ff'));
-    const ctl = 'ontouchstart' in window ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS STEER+CLIMB  SPACE DROP  F FLARE  B BOOST  Q LOOP';
+    const ctl = touchUI() ? 'DRAG LEFT SIDE TO STEER' : 'ARROWS FLY  SPACE DROP  SHIFT BOOST  Q LOOP  F FLARE';
     let cy2 = iy + lines.length * 8 + 4;
-    if (cy2 + 24 > VH - SAFE.b - 74) cy2 = top2 - 14; else textC(ctl, VW / 2, cy2, '#8a9ac0'); // short screens: just the start prompt
-    if (S.wait) textC((LOC.state === 'asking' ? 'FINDING YOU' : 'MAPPING YOUR STREETS') + dots, VW / 2, cy2 + 12, '#7dff9a', VW < 200 ? 1 : 2), textC('ontouchstart' in window ? 'TAP AGAIN TO START NOW' : 'SPACE AGAIN TO START NOW', VW / 2, cy2 + 26, '#8a9ac0');
-    else if (Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO START' : 'PRESS SPACE', VW / 2, cy2 + 12, '#fff', 2);
+    if (cy2 + 24 > VH - SAFE.b - 74) cy2 = Math.min(top2 - 12, VH - SAFE.b - 98); else textC(ctl, VW / 2, cy2, '#8a9ac0'); // short screens: just the start prompt
+    const pl = touchUI() ? 'TAP TO START' : document.hasFocus() ? 'PRESS SPACE' : 'CLICK TO PLAY'; btns.play = { x: Math.round(VW / 2 - textW(pl, 2) / 2) - 5, y: cy2 + 10, w: textW(pl, 2) + 10, h: 14 };
+    if (S.wait) textC('FINDING YOU' + dots, VW / 2, cy2 + 12, '#7dff9a', VW < 200 ? 1 : 2), textC(touchUI() ? 'TAP AGAIN TO START NOW' : 'SPACE AGAIN TO START NOW', VW / 2, cy2 + 26, '#8a9ac0');
+    else if (!touchUI() || Math.floor(S.t * 2) % 2) textC(pl, VW / 2, cy2 + 12, '#fff', 2);
     textC('BEST ' + S.best + (S.bestEve ? '   REAL NIGHT BEST ' + S.bestEve : ''), VW / 2, VH - SAFE.b - 40, '#ffd24a');
     textC('RAIN & THUNDER: WEATHER ELEMENTS (CC BY 4.0)', VW / 2, VH - SAFE.b - 30, '#5a6a90');
     textC('LIVE WEATHER: OPEN-METEO.COM', VW / 2, VH - SAFE.b - 23, '#5a6a90');
@@ -2519,7 +2526,8 @@ function drawMenu() {
     textC('SCORE ' + S.score, VW / 2, y0 + 44, '#ffd24a', 2);
     textC(S.newBest ? (S.eve ? 'NEW REAL NIGHT BEST!' : 'NEW BEST!') : 'BEST ' + (S.eve ? S.bestEve : S.best), VW / 2, y0 + 62, S.newBest ? '#7dff9a' : '#cfe0ff');
     btns.share = { x: Math.round(VW / 2 - 60), y: Math.round(VH * 0.58), w: 120, h: 16 }; { const bb = btns.share; ctx.fillStyle = '#0b0a14'; ctx.fillRect(bb.x - 1, bb.y - 1, bb.w + 2, bb.h + 2); ctx.fillStyle = '#b8242c'; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); textC('SHARE MY RUN', VW / 2, bb.y + 6, '#ffffff', 1, null); }
-    if (S.overT > 1 && Math.floor(S.t * 2) % 2) textC('ontouchstart' in window ? 'TAP TO FLY AGAIN' : 'SPACE TO FLY AGAIN', VW / 2, VH * 0.7, '#fff', 2);
+    if (S.overT > 1 && (!touchUI() || Math.floor(S.t * 2) % 2)) textC(touchUI() ? 'TAP TO FLY AGAIN' : 'FLY AGAIN', VW / 2, Math.round(VH * 0.7), '#fff', 2);
+    { const aw = textW(touchUI() ? 'TAP TO FLY AGAIN' : 'FLY AGAIN', 2) + 12; btns.again = { x: Math.round(VW / 2 - aw / 2), y: Math.round(VH * 0.7) - 4, w: aw, h: 18 }; btns.overTitle = { x: Math.round(VW / 2 - 45), y: Math.round(VH * 0.7) + 24, w: 90, h: 14 }; if (S.overT > 1) menuButton(btns.overTitle, 'BACK TO TITLE', '#26214a'); }
   }
 }
 
@@ -2552,6 +2560,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   P = { x: WS / 2, y: WS / 2, h: 0, vx: 0, vy: 0, hp: 5, maxhp: 5 };
   enemies = []; missiles = []; jets = []; flakWarns = []; gifts = []; parts = []; flares = []; pickups = []; jetWarns = []; bombs = [];
   S.ambT = 0; S.mode = 'splash'; S.splashT = 0; AU.musicName = 'title';
+  try { cv.focus({ preventScroll: true }); } catch (e) {}
   requestAnimationFrame(frame);
   // window-level for the global helpers used by the test harness
   window.__S = S; window.__G = () => ({ P, houses, missiles, enemies, flakWarns, jets });

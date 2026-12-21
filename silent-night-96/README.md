@@ -14,13 +14,16 @@ Play: https://play.victorianuestra.com/silent-night-96/
 
 | Action | Keyboard | Phone |
 | --- | --- | --- |
-| Steer | Left / Right or A / D | Drag on the left side |
+| Steer | Left / Right or A / D | Drag left / right |
+| Climb / dive | Up / Down or W / S | Drag up / down |
 | Drop a present | Space | DROP |
-| Flare | F or Shift | FLARE |
-| Boost | B or X | BOOST |
+| Boost | Shift or B | BOOST |
+| Loop-the-loop | Q or E | LOOP |
+| Flare | F or Z | FLARE |
 | Cockpit / overhead view | C | CAM |
 | Pause | P or Esc | II (top left) |
 | Mute | M | Speaker (top right) |
+| Menus | Arrows, then Enter; Esc goes back | Tap |
 
 ## Credits
 

@@ -156,14 +156,14 @@ function drawPanel() {
   if (PANEL.open === 'garage') {
     textC('GARAGE', VW / 2, P2.y + 8, '#7dffb0', 2); textC('LEVEL ' + PROF.lvl + '  -  ' + PROF.xp + '/' + xpNeed(PROF.lvl) + ' XP', VW / 2, P2.y + 24, '#9aa8d8');
     textC('PAINT JOB', P2.x + 40, P2.y + 36, '#cfe0ff');
-    const cols = 3, cw = Math.floor((P2.w - 16) / cols), ch = 46;
+    const cols = 3, cw = Math.floor((P2.w - 16) / cols), ch = Math.min(46, Math.floor((P2.h - 134) / 2));
     SKINS.forEach((sk, i) => {
       const cx = P2.x + 8 + (i % cols) * cw, cy = P2.y + 44 + Math.floor(i / cols) * (ch + 4), ok = unlocked(sk), sel = PROF.skin === sk.id;
       ctx.fillStyle = sel ? 'rgba(125,255,176,0.18)' : 'rgba(255,255,255,0.05)'; ctx.fillRect(cx + 1, cy, cw - 2, ch);
       if (sel) { ctx.strokeStyle = '#7dffb0'; ctx.strokeRect(cx + 1.5, cy + 0.5, cw - 3, ch - 1); }
       const prev = PROF.skin; PROF.skin = sk.id; ctx.globalAlpha = ok ? 1 : 0.35;
-      if (TEAM.im) drawTeam(ctx, Math.PI / 2, cx + cw / 2, cy + 17, 0.62, Math.floor(S.t * 8)); ctx.globalAlpha = 1; PROF.skin = prev;
-      textC(ok ? sk.name : (sk.ach ? 'TROPHY: ' + ACH.find(a => a.id === sk.ach).name.split(' ')[0] : 'LEVEL ' + sk.lvl), cx + cw / 2, cy + 36, ok ? '#e4e8ff' : '#8a8ca8');
+      if (TEAM.im) drawTeam(ctx, Math.PI / 2, cx + cw / 2, cy + Math.round(ch * 0.37), 0.62, Math.floor(S.t * 8)); ctx.globalAlpha = 1; PROF.skin = prev;
+      textC(ok ? sk.name : (sk.ach ? 'TROPHY: ' + ACH.find(a => a.id === sk.ach).name.split(' ')[0] : 'LEVEL ' + sk.lvl), cx + cw / 2, cy + ch - 10, ok ? '#e4e8ff' : '#8a8ca8');
       if (ok) PANEL.hits.push([{ x: cx, y: cy, w: cw, h: ch }, () => { PROF.skin = sk.id; profSave(); }]);
     });
     const ty = P2.y + 44 + 2 * (ch + 4) + 6; textC('TRAIL', P2.x + 30, ty, '#cfe0ff');
