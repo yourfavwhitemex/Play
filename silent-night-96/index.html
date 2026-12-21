@@ -38,7 +38,7 @@
    VoxelVolume models -> slice strips -> rotated, squashed (0.75), lifted 1px per slice, baked per angle, outlined once.
    Banded palette night lighting after the LutLight2D idea (github.com/NullTale/LutLight2D, rebuilt in canvas).
    Iris, star, diamond-grid and clock wipes after Universal-Transition-Shader (github.com/cashew-olddew/Universal-Transition-Shader, idea ported).
-   Anime effects + katakana sound words: Sakuga VFX (github.com/finktheartist/sakuga-vfx, MIT) -> sakuga_port.js.
+   Anime effects: Sakuga VFX (github.com/finktheartist/sakuga-vfx, MIT) -> sakuga_port.js.
    Real streets: map data (c) OpenStreetMap contributors (ODbL), via the Overpass API -> osm_town.js.
    Living-scene buttons made the Pixel Worlds way (github.com/finktheartist/pixel-worlds, MIT).
    Sound + music: HAP 8-Bit SFX & Music Pack V2 (Hunter Audio Production), used in-game only. */
@@ -1114,7 +1114,7 @@ function drawTut() {
 function hurt(src) {
   if (TUT.on) { msg('PRACTICE - TRY AGAIN', P.x, P.y, '#9ad8ff'); return; }
   if (P.inv > 0 || P.dead || P.loopT) return;
-  skImpact(P.x, P.y, PA(), { outer: 42, accent: '#ff3a4a' }); skWord('bashi', P.x, P.y, PA() + 26, { w: 48, col: '#ff7a7a', force: true });
+  skImpact(P.x, P.y, PA(), { outer: 42, accent: '#ff3a4a' }); 
   P.hp--; P.inv = 1.4; S.shake = 7; S.nightHits = (S.nightHits || 0) + 1; S.combo = 0; sfx('hit', 0.9); sfx('boom', 0.6, 0.8);
   for (let i = 0; i < 12; i++) { const a = Math.random() * TAU; part({ x: P.x, y: P.y, alt: PA() + 6, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, va: rr(-20, 40), g: 80, life: 0.6, col: Math.random() < .5 ? '#ffd24a' : '#fff', add: true }); }
   if (P.hp <= 0) { P.dead = 0.01; sfx('dead', 0.9); music(''); }
@@ -1158,7 +1158,7 @@ function update(dt) {
     moveCam(dt); updateParts(dt); return;
   }
   P.boosting = wantBoost && P.boost > 0.05;
-  if (P.boosting) { P.boost = Math.max(0, P.boost - dt * 0.45 * (1 - 0.22 * S.U.boost)); if (!P.wasBoost) { sfx('boost', 0.5); const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.4, n: 30 }); skWord('byun', P.x, P.y, PA() + 30, { w: 44, col: '#8ad0ff' }); P.focT = 0; } else if (!skLite() && (P.focT = (P.focT || 0) + dt) > 0.5) { P.focT = 0; const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.34, n: 18, heavy: 0.2 }); } } else P.boost = Math.min(1, P.boost + dt * 0.16 * (1 + 0.3 * S.U.boost));
+  if (P.boosting) { P.boost = Math.max(0, P.boost - dt * 0.45 * (1 - 0.22 * S.U.boost)); if (!P.wasBoost) { sfx('boost', 0.5); const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.4, n: 30 });  P.focT = 0; } else if (!skLite() && (P.focT = (P.focT || 0) + dt) > 0.5) { P.focT = 0; const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.34, n: 18, heavy: 0.2 }); } } else P.boost = Math.min(1, P.boost + dt * 0.16 * (1 + 0.3 * S.U.boost));
   P.wasBoost = P.boosting;
   P.az = clamp((P.az || 0) + climb * 56 * dt, AZ_LO, AZ_HI); P.pitch += (climb - P.pitch) * Math.min(1, dt * 5);
   // loop-the-loop: costs some boost, can't be hit while upside down, and shakes missile locks
@@ -1166,7 +1166,7 @@ function update(dt) {
   if (input.loop && !P.loopT && !P.loopCD) {
     if (P.boost >= 0.25) {
       P.loopT = 0.001; P.boost -= 0.25; P.shook = 0; sfx('boost', 0.7, 1.35);
-      { const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.55, n: 40 }); } skWord('hyun', P.x, P.y, PA() + 34, { w: 50, col: '#c89aff', force: true });
+      { const [fx, fy] = skSleighScreen(); skFocus(fx, fy, { life: 0.55, n: 40 }); } 
       for (const m of missiles) if (!(m.decoy && m.decoy.life > 0) && dist(m, P) < 300) { const gh = { ghost: true, x: P.x, y: P.y, vx: 0, vy: 0, alt: PA(), life: 1.8 }; flares.push(gh); m.decoy = gh; P.shook++; }
     } else msg('NEED BOOST TO LOOP', P.x, P.y, '#8ad0ff');
   }
@@ -1238,7 +1238,6 @@ function update(dt) {
         confetti(hit.cx, hit.cy, 26); pfxAdd('collect', { wx: hit.cx, wy: hit.cy, alt: 26 }); sfx('deliver', 0.85);
         for (let i = 0; i < 10; i++) part({ x: hit.cx, y: hit.cy, alt: 26, va: rr(20, 60), vx: rr(-10, 10), vy: rr(-10, 10), life: 1, col: '#fff', add: true });
         skNova(hit.cx, hit.cy, 30, { r: 18 + 3 * Math.min(4, S.combo) }); for (let q = 0; q < 3; q++) skKira(hit.cx + rr(-18, 18), hit.cy + rr(-12, 12), 30 + rr(6, 26), { life: rr(0.5, 0.9) });
-        if (S.combo >= 3) skWord('kiraan', hit.cx, hit.cy, 58, { w: 62, col: '#ffd24a' }); else skWord('pon', hit.cx, hit.cy, 52, { w: 40, col: '#7dff9a' });
         if (S.left <= 0) nightClear();
       } else if (hit && hit.done) { msg('ALREADY!', g.x, g.y, '#ffd24a', 26); }
       else if (hit) { msg('NAUGHTY LIST', g.x, g.y, '#ff8a8a', 26); sfx('miss', 0.4, 1.3); }
@@ -1339,7 +1338,7 @@ function update(dt) {
     if (!m.dead && S.boss && !S.boss.dying && m.age > 1.2 && hullDist(S.boss, m.x, m.y) < 12) { m.dead = true; explode(m.x, m.y, m.alt, 1); bossHit(2, m.x, m.y, 'MISSILE HIT IT!'); }
   }
   for (let i = 0; i < missiles.length; i++) for (let j = i + 1; j < missiles.length; j++) {
-    const a = missiles[i], b = missiles[j]; if (!a.dead && !b.dead && dist(a, b) < 6) { a.dead = b.dead = true; explode(a.x, a.y, a.alt, 1.2); sfx('boom', 0.8); S.score += 50; msg('MISSILE CRASH +50', a.x, a.y, '#ffd24a'); skWord('dogon', a.x, a.y, a.alt + 24, { w: 60, col: '#ffd24a', force: true }); }
+    const a = missiles[i], b = missiles[j]; if (!a.dead && !b.dead && dist(a, b) < 6) { a.dead = b.dead = true; explode(a.x, a.y, a.alt, 1.2); sfx('boom', 0.8); S.score += 50; msg('MISSILE CRASH +50', a.x, a.y, '#ffd24a');  }
   }
   missiles = missiles.filter(m => !m.dead);
   for (const f of flares) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 1 - dt; f.vy *= 1 - dt; f.alt -= 8 * dt; f.life -= dt; if (!f.ghost && Math.random() < dt * 30) part({ x: f.x, y: f.y, alt: f.alt, va: -6, life: 0.4, col: '#ffd24a', add: true }); }
@@ -1443,7 +1442,7 @@ function nightClear() {
   S.mode = 'clear'; S.clearT = 0; S.banner = R.name + ' DONE!'; S.sub = 'TIME BONUS +' + bonus; S.bannerT = 3;
   missiles.forEach(m => explode(m.x, m.y, m.alt, 0.6)); missiles = []; flakWarns = []; jets = []; bombs = []; S.boss = null; S.cookies += 3;
   progNightClear();
-  sfx('clear', 0.9); skWord('kiraan', VW / 2, VH * 0.44, 0, { screen: true, w: 120, life: 1.5, force: true, col: '#ffd24a', tilt: -0.08 });
+  sfx('clear', 0.9); 
   pfxAdd('confetti', { sx: Math.round(VW * 0.5), sy: Math.round(VH * 0.62) });
   pfxAdd('firework', { sx: Math.round(VW * 0.3), sy: Math.round(VH * 0.42), opts: { seed: 3 } });
   setTimeout(() => pfxAdd('firework', { sx: Math.round(VW * 0.7), sy: Math.round(VH * 0.38), opts: { seed: 8 } }), 500);
@@ -1473,7 +1472,7 @@ function spawnBoss() {
   const n = S.night, final = n % TOUR.length === 0, a = P.h + Math.PI + rr(-0.6, 0.6);
   const max = final ? 26 + n * 2 : 10 + n * 2;
   S.boss = { x: P.x + Math.cos(a) * 320, y: P.y + Math.sin(a) * 320, h: P.h, hp: max, max, final, alt: 24, sp: final ? 72 : 62, salvoT: 3, missT: 5, bombT: 1, flash: 0 };
-  skWord('gogo', VW / 2, VH * 0.52, 0, { screen: true, w: 96, life: 1.6, force: true, col: final ? '#ff6a5a' : '#cfd4ff', tilt: -0.06 });
+  
   S.banner = final ? 'KRAMPUS ZEPPELIN!' : 'IRON BLIMP INBOUND!'; S.sub = 'DROP PRESENTS ON IT TO BRING IT DOWN'; S.sub2 = ''; S.bannerT = 3.2;
   sfx('lock', 0.6, 0.8, 0); setTimeout(() => sfx('lock', 0.6, 0.8, 0), 350); setTimeout(() => sfx('lock', 0.6, 0.8, 0), 700);
 }
@@ -1481,7 +1480,7 @@ function bossHit(dmg, x, y, label) {
   const B = S.boss; if (!B || B.dying) return;
   B.hp -= dmg; B.flash = 0.15; S.score += 50 * dmg; explode(x, y, B.alt + 8, 0.8); sfx('hit', 0.6, 0.7);
   msg(label + ' +' + 50 * dmg, x, y, '#ff9a6a', B.alt + 14);
-  skImpact(x, y, B.alt + 10, { outer: 52 }); skWord('don', x, y, B.alt + 34, { w: 56, col: '#ffb08a' });
+  skImpact(x, y, B.alt + 10, { outer: 52 }); 
   if (B.hp <= 0) { B.dying = 0.01; sfx('bigboom', 0.9); }
 }
 function updateBoss(dt) {
@@ -1492,7 +1491,7 @@ function updateBoss(dt) {
     B.dying += dt; B.alt = Math.max(0, 24 - B.dying * 12); B.h += dt * 0.6;
     if (Math.random() < dt * 14) { const k = rr(-1, 1) * hullHalf(B); explode(B.x + Math.cos(B.h) * k, B.y + Math.sin(B.h) * k, B.alt + 10, rr(0.7, 1.3)); }
     if (B.dying > 2) {
-      explode(B.x, B.y, 0, 2.4); skImpact(B.x, B.y, 6, { inner: 18, outer: 90, life: 0.6 }); skWord('zudon', B.x, B.y, 40, { w: 96, life: 1.4, force: true, col: '#ffd24a' }); scorch(B.x, B.y, 24); scorch(B.x + Math.cos(B.h) * 30, B.y + Math.sin(B.h) * 30, 16); sfx('bigboom', 1);
+      explode(B.x, B.y, 0, 2.4); skImpact(B.x, B.y, 6, { inner: 18, outer: 90, life: 0.6 });  scorch(B.x, B.y, 24); scorch(B.x + Math.cos(B.h) * 30, B.y + Math.sin(B.h) * 30, 16); sfx('bigboom', 1);
       const pts = B.final ? 2500 : 1000; progBoss(!!B.final); S.score += pts; S.time += 15; S.cookies += 10; S.stats.bosses++;
       msg((B.final ? 'KRAMPUS DOWN!' : 'AIRSHIP DOWN!') + ' +' + pts, B.x, B.y, '#ffd24a', 30); S.boss = null;
       pfxAdd('firework', { wx: B.x, wy: B.y, alt: 20 });
@@ -2596,8 +2595,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 (function regSW() { let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; } if ('serviceWorker' in navigator && location.protocol === 'https:' && !framed) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); })();
 (async function boot() {
   resize(); addEventListener('resize', resize);
-  S.mode = 'boot'; LOADP.total = 5; loadTick(0);
-  await loadModels(); loadTick(); await loadTeam(); loadTick(); await loadVFX(); loadTick(); await loadSakuga(); loadTick();
+  S.mode = 'boot'; LOADP.total = 4; loadTick(0);
+  await loadModels(); loadTick(); await loadTeam(); loadTick(); await loadVFX(); loadTick();
   if (isFinite(PICK.lat) && isFinite(PICK.lon)) { HOME.lat = PICK.lat; HOME.lon = PICK.lon; HOME.cont = contOf(PICK.lat, PICK.lon); if (PICK.city) HOME.city = PICK.city; }
   themeHome(); planTour(); fetchLive(HOME); REGIONS.forEach(fetchLive); osmFetch(HOME.lat, HOME.lon);
   buildWorld(HOME); applyWeather();

@@ -1,18 +1,15 @@
 /* ---------------- Sakuga VFX (port) ----------------
    Anime effects after github.com/finktheartist/sakuga-vfx (MIT, (c) 2026 Justin Finkelman):
    impact rays, star nova, kira sparkles, focus (speed) lines, starburst, Itano corkscrew contrails,
-   afterimages, and the traced katakana sound words (WORDS paths copied from core.js).
+   and afterimages.
    Re-drawn here at game scale, stepped "on twos" (12 fps) and snapped to the pixel grid. */
-const SK = { fx: [], words: {}, wordT: 0, P: { fill: '#ffffff', shade: '#b8b3ff', line: '#5a4fd8', accent: '#ff5fa8', gold: '#ffd24a', ink: '#0b0a14' } };
+const SK = { fx: [], P: { fill: '#ffffff', shade: '#b8b3ff', line: '#5a4fd8', accent: '#ff5fa8', gold: '#ffd24a', ink: '#0b0a14' } };
 const skOut = k => 1 - (1 - k) * (1 - k), skIn = k => k * k, skBack = k => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
 const skCl = v => Math.max(0, Math.min(1, v));
-async function loadSakuga() {
-  try { const W = await (await fetch('sprites/sakuga_words.json')).json(); for (const [k, [w, h, d]] of Object.entries(W)) SK.words[k] = { w, h, p: new Path2D(d) }; } catch (e) {}
-}
 const skLite = () => HD < 2; // slower phones get fewer, simpler effects
 // world-anchored (wx, wy, alt) or screen-anchored (screen: true, x, y)
 function skAdd(life, at, draw) { SK.fx.push(Object.assign({ t: 0, life, draw }, at)); if (SK.fx.length > 40) SK.fx.shift(); }
-function updateSakuga(dt) { for (const f of SK.fx) f.t += dt; SK.fx = SK.fx.filter(f => f.t < f.life); SK.wordT = Math.max(0, SK.wordT - dt); }
+function updateSakuga(dt) { for (const f of SK.fx) f.t += dt; SK.fx = SK.fx.filter(f => f.t < f.life); }
 function drawSakuga(top) {
   for (const f of SK.fx) {
     if (!!f.top !== top) continue;
@@ -96,16 +93,6 @@ function skFocus(x, y, { rx = 34, ry = 26, n = 34, life = 0.42, heavy = 0.45 } =
       skPoly([[ca * r0, sa * r0], [Math.cos(s.a - hw) * r1, Math.sin(s.a - hw) * r1], [Math.cos(s.a + hw) * r1, Math.sin(s.a + hw) * r1]]);
       ctx.fillStyle = s.pink ? SK.P.accent : s.h ? 'rgba(255,255,255,0.85)' : 'rgba(184,179,255,0.7)'; ctx.fill();
     }
-  });
-}
-// a traced katakana sound word stamped into the scene (one at a time so they read)
-function skWord(name, wx, wy, alt, { w = 54, life = 0.9, col = SK.P.fill, edge = SK.P.ink, tilt = -0.12, force = false, screen = false } = {}) {
-  const W = SK.words[name]; if (!W || (SK.wordT > 0 && !force)) return; SK.wordT = Math.min(life, 0.5);
-  const sc = w / W.w, at = screen ? { screen: true, x: wx, y: wy, top: true } : { wx, wy, alt, top: true };
-  skAdd(life, at, (k, t) => {
-    const s = skBack(skCl(t / 0.14)), fade = 1 - skIn(skCl((k - 0.7) / 0.3)); if (fade <= 0) return;
-    ctx.globalAlpha = fade; ctx.rotate(tilt); ctx.scale(sc * s, sc * s); ctx.translate(-W.w / 2, -W.h / 2 - k * 30);
-    ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.lineWidth = 2.2 / sc; ctx.stroke(W.p); ctx.fillStyle = col; ctx.fill(W.p);
   });
 }
 // Itano-circus corkscrew contrail: a two-tone ribbon that spirals around a missile's flight path
