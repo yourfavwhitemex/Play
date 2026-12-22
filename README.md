@@ -4,12 +4,12 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 
 | Game | Play |
 |---|---|
+| SILENT NIGHT '96 | https://silentnight.victorianuestra.com (own repo, `silent-night-96`; the old folder here only forwards players) |
 | GOLFFELLAS | https://golffellas.victorianuestra.com |
 | OPEN HOUSE '96 | https://openhouse96.victorianuestra.com |
 | FLOODED LA | https://floodedla.victorianuestra.com |
 | The Fernando Mendoza Experience | https://mendozaexperience.victorianuestra.com |
 | Cleeroy's Cock Fight Club | https://cleeroysfightclub.victorianuestra.com |
-| SILENT NIGHT '96 | https://play.victorianuestra.com/silent-night-96/ (lives in this repo, `silent-night-96/`) |
 
 To add a game: put its 180×180 app icon in `icons/` and add an entry to the `games` list in `index.html`.
 
