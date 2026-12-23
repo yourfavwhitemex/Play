@@ -411,52 +411,7 @@ function korysBigWater() {
   };
 }
 
-/* ───────── SILENT NIGHT: WORLD WAR III: low through a polar canyon, missiles coming up ───────── */
-function silentNightWW3() {
-  const HZ = 50;
-  const peaks = still(() => {
-    k.poly([[0, HZ], [0, 6], [10, 0], [22, 14], [30, 12], [44, 36], [54, HZ]], "#3a3f70"); k.poly([[0, 20], [8, 4], [16, 16], [10, 22]], "#bfe8ff"); k.poly([[24, 20], [30, 12], [36, 24], [30, 28]], "#8ea6e0");
-    k.poly([[128, HZ], [128, 10], [118, 4], [106, 20], [98, 18], [86, 38], [76, HZ]], "#2a2d55"); k.poly([[128, 22], [119, 5], [110, 20], [118, 26]], "#8ea6e0");
-    for (let i = 0; i < 60; i++) { const x = (hash(i, 1) * W) | 0, y = 14 + ((hash(i, 2) * 34) | 0); if (x < 40 + (y - 14) * 0.3 || x > 90 - (y - 14) * 0.3) rc(x, y, 1, 3, "#1d1f4a"); }
-  });
-  const snow = still(() => { k.g.fillStyle = k.lin(0, HZ, 0, H, "#6fa8ff", "#8ea6e0", "#bfe8ff"); k.g.fillRect(0, HZ, W, H - HZ); });
-  return (t, v) => {
-    k.begin();
-    k.g.fillStyle = k.lin(0, 0, 0, HZ, "#0b0a24", "#1a3a7a", mixHex("#2a2d55", "#9a8ad0", v)); k.g.fillRect(0, 0, W, HZ);
-    k.glow(64, 44, 20 + 16 * v, "255,150,200", 0.15 + 0.4 * v);
-    // when something goes off, the whole canyon lights up
-    const bp = (t % 3) / 3, boom = bp > 0.62 && bp < 0.8 ? 1 - (bp - 0.62) / 0.18 : 0, bxx = ((t / 3) | 0) % 2 ? 20 : 108, byy = 16;
-    const S = { amb: `rgb(${mixN(80, 150, v)},${mixN(90, 155, v)},${mixN(150, 210, v)})`, lights: [[64, 44, 60 + 30 * v, "255,170,210", 0.2 + 0.4 * v], [bxx, byy, 70, "255,190,90", boom]] };
-    lay(peaks, S); lay(snow, S);
-    if (boom) k.glow(bxx, byy, 26, "255,190,90", boom * 0.8);
-    const art = k.crush();
-    k.on(k.actx, () => {
-      for (let i = 0; i < 16; i++) rc(44 + ((hash(i, 9) * 42) | 0), (hash(i, 8) * 26) | 0, 1, 1, "#e4f4ff");
-      // pines rushing past on the canyon floor
-      const sp = 0.35 + 0.4 * v;
-      for (let i = 0; i < 16; i++) {
-        const z = (hash(i, 3) + t * sp * 0.6) % 1, q = z * z, side = i % 2 ? 1 : -1, x = Math.round(64 + side * (8 + hash(i, 4) * 26) * (0.3 + q * 3)), y = Math.round(HZ + 2 + q * 50), h = 2 + Math.round(q * 15);
-        for (let r = 0; r < h; r++) { const w = 1 + ((r % 5) + r * 0.35) * 0.6 | 0; rc(x - w, y - h + r, w * 2 + 1, 1, r % 5 === 0 ? "#e4f4ff" : "#0b4a26"); }
-      }
-      // a missile climbs, smoke behind it, a lock-on box around it, then the burst
-      if (bp < 0.62) { const f = bp / 0.62, x0 = bxx < 64 ? 4 : 124, x = Math.round(x0 + (bxx - x0) * f), y = Math.round(92 + (byy - 92) * f);
-        for (let i = 1; i < 14; i++) { const g = f - i * 0.03; if (g < 0) break; const xx = Math.round(x0 + (bxx - x0) * g), yy = Math.round(92 + (byy - 92) * g); rc(xx - (i > 6 ? 1 : 0), yy, i > 6 ? 3 : 2, 2, i < 3 ? "#ffc83d" : i < 5 ? "#ff7a3d" : "#b9addf"); }
-        rc(x, y - 4, 2, 5, "#ffffff"); rc(x, y - 5, 2, 1, "#c4502a");
-        if (((t * 6) | 0) % 2) for (const [a, b] of [[-6, -9], [6, -9], [-6, 4], [6, 4]]) { rc(x + a, y + b, 2, 1, "#ff4f9a"); rc(x + a + (a > 0 ? 1 : 0), y + b + (b > 0 ? -1 : 1), 1, 1, "#ff4f9a"); } }
-      else if (boom) { const r = 3 + (1 - boom) * 9; k.ell(bxx, byy, r, r, boom > 0.5 ? "#ffc83d" : "#ff7a3d"); k.ell(bxx, byy, r * 0.5, r * 0.5, "#fff4cc"); for (let i = 0; i < 10; i++) { const a = i * 0.63, d = r + 3; rc(Math.round(bxx + Math.cos(a) * d), Math.round(byy + Math.sin(a) * d), 1, 1, "#ffe08a"); } }
-      // the sleigh from behind, banking along the canyon floor
-      const x = Math.round(64 + Math.sin(t * 0.9) * 30), y = 80 + Math.round(Math.sin(t * 1.7) * 2), b = Math.round(Math.cos(t * 0.9) * 2);
-      for (const [dx, dy] of [[-4, -8], [3, -8], [-3, -12], [3, -12]]) { rc(x + dx + b, y + dy, 3, 3, "#8a5a2a"); rc(x + dx + b, y + dy - 2, 1, 2, "#f4d6a0"); rc(x + dx + b + 2, y + dy - 2, 1, 2, "#f4d6a0"); }
-      rc(x + b, y - 15, 2, 2, "#ff4f9a");
-      rc(x - 8, y, 17, 7, "#8a3a4a"); rc(x - 7, y, 15, 6, "#c4502a"); rc(x - 8, y, 17, 1, "#ffc83d"); rc(x - 9, y + 8, 3, 1, "#ffc83d"); rc(x + 7, y + 8, 3, 1, "#ffc83d"); rc(x - 8, y + 7, 1, 1, "#ffc83d"); rc(x + 8, y + 7, 1, 1, "#ffc83d");
-      rc(x - 3, y - 5, 7, 5, "#ff4f9a"); rc(x - 3, y - 1, 7, 1, "#ffffff"); rc(x - 2, y - 8, 5, 3, "#c4502a"); rc(x - 2, y - 6, 5, 1, "#ffffff"); rc(x + 2, y - 9, 2, 2, "#ffffff"); k.ell(x - 6, y - 2, 3, 3, "#7a4206");
-      for (let i = 0; i < 24; i++) { const a = hash(i, 11) * 6.28, d = ((hash(i, 12) + t * (0.4 + 0.5 * v)) % 1); const xx = 64 + Math.cos(a) * d * 90, yy = 44 + Math.sin(a) * d * 70; rc(xx | 0, yy | 0, 1, d > 0.6 ? 2 : 1, "#e4f4ff"); }
-    });
-    return art;
-  };
-}
-
-const SCENES = { korysbigwater: korysBigWater(), silentnightww3: silentNightWW3(), topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
+const SCENES = { korysbigwater: korysBigWater(), topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
