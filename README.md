@@ -5,6 +5,8 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 | Game | Play |
 |---|---|
 | SILENT NIGHT '96 | https://silentnight.victorianuestra.com (own repo, `silent-night-96`; the old folder here only forwards players) |
+| KORY'S BIG WATER | https://korysbigwater.victorianuestra.com |
+| SILENT NIGHT: WORLD WAR III | https://yourfavwhitemex.github.io/silent-night-ww3/ |
 | TOP SHELF | https://topshelf.victorianuestra.com |
 | GOLFFELLAS | https://golffellas.victorianuestra.com |
 | OPEN HOUSE '96 | https://openhouse96.victorianuestra.com |
@@ -21,7 +23,7 @@ The Media kits tab (https://play.victorianuestra.com/#media) links to each game'
 ## Look and feel
 
 - Logo and app icons: a pixel arcade cabinet (`logo.png`, `favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512*.png`), plus `og-image.png` for link previews.
-- Each cabinet screen is a small living pixel scene behind the game's icon (`cabinets.js`): rain over downtown for FLOODED LA, an Arizona fairway at sundown for GOLFFELLAS, a sunny valley street with the OPEN sign out for OPEN HOUSE '96, a night stadium for Mendoza, a county fair barn ring with two roosters trading jabs for Cleeroy's Cock Fight Club, and Santa's sleigh crossing a snowy town under searchlights and flak for SILENT NIGHT '96, and a sunset shop counter with a pour on the scale for TOP SHELF. Idle cabinets run dim; hovering or tabbing to one (or scrolling it to the middle of a phone screen) powers its lights up.
+- Each cabinet screen is a small living pixel scene behind the game's icon (`cabinets.js`): rain over downtown for FLOODED LA, an Arizona fairway at sundown for GOLFFELLAS, a sunny valley street with the OPEN sign out for OPEN HOUSE '96, a night stadium for Mendoza, a county fair barn ring with two roosters trading jabs for Cleeroy's Cock Fight Club, and Santa's sleigh crossing a snowy town under searchlights and flak for SILENT NIGHT '96, and a sunset shop counter with a pour on the scale for TOP SHELF, a dock at sundown for KORY'S BIG WATER and a polar canyon under missile fire for SILENT NIGHT: WORLD WAR III. Idle cabinets run dim; hovering or tabbing to one (or scrolling it to the middle of a phone screen) powers its lights up.
 - Arrow keys move between cabinets; Enter plays.
 - Picking a game: a coin burst, then a pixel iris closes on its icon before the game loads. Tapping the marquee sets off fireworks.
 

@@ -358,7 +358,105 @@ function topShelf() {
   };
 }
 
-const SCENES = { topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
+/* ───────── KORY'S BIG WATER: sundown off the dock, a bobber out, something big under it ───────── */
+function korysBigWater() {
+  const HZ = 46;
+  const trees = still(() => {
+    for (let x = 0; x < W; x += 2) { const h = 4 + Math.round(hash(x, 1) * 4 + Math.sin(x * 0.13) * 2); rc(x, HZ - h, 2, h, "#5a4a8a"); }
+    for (const [x, h] of [[8, 34], [27, 26], [101, 28], [119, 38]]) {                       // cypress, moss hanging off them
+      rc(x, HZ - h + 6, 3, h - 5, "#6a3a2a"); rc(x - 1, HZ - 3, 5, 3, "#6a3a2a");
+      k.ell(x + 1, HZ - h + 5, 10, 5, "#2f7a3a"); k.ell(x - 5, HZ - h + 8, 6, 3, "#1d6a3a"); k.ell(x + 7, HZ - h + 8, 6, 3, "#1d6a3a");
+      for (let i = -9; i < 11; i += 3) rc(x + i, HZ - h + 10, 1, 2 + ((hash(x, i) * 5) | 0), "#8ad06a");
+    }
+  });
+  const dock = still(() => {
+    k.poly([[2, 96], [12, 72], [34, 72], [40, 96]], "#a8602e");
+    for (let y = 75; y < 96; y += 4) { const f = (y - 72) / 24, l = Math.round(12 - 10 * f); rc(l, y, Math.round(34 + 6 * f) - l, 1, "#6a3a2a"); }
+    rc(11, 69, 2, 6, "#8a5a2a"); rc(33, 69, 2, 6, "#8a5a2a");
+    rc(30, 78, 6, 4, "#c4502a"); rc(32, 77, 2, 1, "#ffc83d");                              // tackle box
+  });
+  return (t, v) => {
+    k.begin();
+    k.g.fillStyle = k.lin(0, 0, 0, HZ, mixHex("#1c1235", "#4a1f7a", v), mixHex("#701560", "#ff4f9a", v), mixHex("#c4502a", "#ffc83d", v)); k.g.fillRect(0, 0, W, HZ);
+    k.g.fillStyle = k.lin(0, HZ, 0, H, mixHex("#8a3a4a", "#ff7a3d", v), mixHex("#2b1653", "#5a4a8a", v), "#1d1f4a"); k.g.fillRect(0, HZ, W, H - HZ);
+    k.glow(96, 38, 14 + 14 * v, "255,205,110", 0.3 + 0.5 * v); k.ell(96, 38, 7, 7, "#ffe08a");
+    const S = { amb: `rgb(${mixN(96, 170, v)},${mixN(70, 125, v)},${mixN(120, 150, v)})`, lights: [[96, 40, 60 + 50 * v, "255,180,100", 0.3 + 0.6 * v]] };
+    lay(trees, S, [[-1.2, 0, 96, 38, 90, "255,210,130", 0.5 * v]]);
+    k.g.globalAlpha = 1; lay(dock, S, [[1.2, 0, 96, 40, 120, "255,210,130", 0.5 * v]]);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      // sun on the water, and slow ripples
+      for (let y = HZ + 2; y < 92; y += 3) { const w = 3 + ((Math.sin(t * 2 + y) + 1) * 3 | 0); rc(96 - w + Math.round(Math.sin(t + y * 0.7) * 3), y, w * 2, 1, "#ffe08a"); }
+      for (let i = 0; i < 16; i++) { const y = HZ + 6 + ((i * 7) % 42), x = ((i * 41 + t * (3 + i % 3)) % (W + 10)) - 6 | 0; if (y > 70 && x < 42) continue; rc(x, y, 4, 1, "#9a8ad0"); }
+      // every 6 s: the shadow slides in, the bobber dips, the fish jumps
+      const p = (t % 6) / 6, bx = 106, by = 80, bite = p > 0.55 && p < 0.7, up = p >= 0.7 && p < 0.9;
+      if (p > 0.15 && p < 0.7) { const f = (p - 0.15) / 0.55, sx = Math.round(136 - f * 28); k.ell(sx, by + 7, 13, 3, "#0b0a24"); rc(sx + 12, by + 5 + ((t * 4 | 0) % 2), 4, 4, "#0b0a24"); }
+      if (!up) { const d = bite ? ((t * 12) | 0) % 2 + 2 : Math.round(Math.sin(t * 2.4)); rc(bx, by - 3 + d, 3, 2, "#ff4f9a"); rc(bx, by - 1 + d, 3, 2, "#ffffff"); rc(bx - 3, by + 2, 9, 1, "#bfe8ff"); if (bite) { rc(bx - 6, by + 1, 15, 1, "#ffffff"); rc(bx - 2, by - 6, 1, 2, "#ffffff"); rc(bx + 5, by - 7, 1, 3, "#ffffff"); } }
+      else { const f = (p - 0.7) / 0.2, fy = Math.round(by - Math.sin(f * Math.PI) * 26), a = f < 0.5 ? -1 : 1;
+        for (let i = -9; i <= 9; i++) { const h = Math.round(3.4 * Math.sqrt(1 - (i / 10) ** 2)), yy = fy + Math.round(i * 0.5 * a); rc(bx - i, yy - h, 1, h, "#2f7a3a"); rc(bx - i, yy, 1, h, "#f4d6a0"); }
+        rc(bx - 7, fy - 2 + Math.round(3.5 * a), 1, 1, "#ffffff"); rc(bx + 9, fy - Math.round(5 * a) - 3, 4, 6, "#1d6a3a");
+        for (let i = 0; i < 9; i++) rc(bx - 9 + ((hash(i, 5) * 20) | 0), by - ((Math.sin(f * Math.PI) * hash(i, 6) * 14) | 0), 1, 2, i % 2 ? "#ffffff" : "#bfe8ff"); }
+      // Kory on the end of the dock: cap, teal hoodie, rod
+      const kx = 19, ky = 57, pull = bite || up ? 1 : 0;
+      rc(kx + 1, ky + 14, 3, 7, "#8a5a2a"); rc(kx + 5, ky + 14, 3, 7, "#8a5a2a"); rc(kx, ky + 21, 4, 1, "#3a1d02"); rc(kx + 5, ky + 21, 4, 1, "#3a1d02");
+      rc(kx - 1, ky + 6, 11, 9, "#1c4a4e"); rc(kx, ky + 6, 9, 8, "#2e7276"); rc(kx, ky + 6, 9, 1, "#a9bcb8"); rc(kx + 8, ky + 8, 5, 3, "#2e7276"); rc(kx + 13, ky + 8, 2, 2, "#f4d6a0");
+      rc(kx + 1, ky + 1, 7, 5, "#6a3a2a"); rc(kx, ky - 2, 9, 4, "#f4d6a0"); rc(kx + 8, ky + 1, 4, 1, "#c47a3a"); rc(kx + 1, ky - 3, 7, 1, "#c47a3a");
+      const tx = kx + 26 - pull * 3, ty = ky - 12 + pull * 4;
+      k.strokeP("#3a1d02", 1, c => { c.moveTo(kx + 14, ky + 9); c.quadraticCurveTo(kx + 20, ky - 2, tx, ty); });
+      k.strokeP("#fff4cc", 1, c => { c.moveTo(tx, ty); c.quadraticCurveTo(66, up || bite ? 48 : 74, bx, up ? by - 20 * Math.sin((p - 0.7) / 0.2 * Math.PI) : by - 3); });
+      // the seaplane, going over
+      const px = ((t * 11) % (W + 50)) - 24 | 0, py = 9 + Math.round(Math.sin(t * 1.1)); rc(px, py, 15, 3, "#ffffff"); rc(px - 3, py - 3, 3, 5, "#ff7a3d"); rc(px + 4, py - 2, 8, 1, "#ff7a3d"); rc(px + 2, py + 5, 12, 1, "#ff7a3d"); rc(px + 5, py + 3, 1, 2, "#6a5c50"); rc(px + 10, py + 3, 1, 2, "#6a5c50"); rc(px + 11, py, 2, 1, "#2f5fae"); rc(px + 16, py - 1 + ((t * 14) | 0) % 2, 1, 3, "#e4f4ff");
+    });
+    return art;
+  };
+}
+
+/* ───────── SILENT NIGHT: WORLD WAR III: low through a polar canyon, missiles coming up ───────── */
+function silentNightWW3() {
+  const HZ = 50;
+  const peaks = still(() => {
+    k.poly([[0, HZ], [0, 6], [10, 0], [22, 14], [30, 12], [44, 36], [54, HZ]], "#3a3f70"); k.poly([[0, 20], [8, 4], [16, 16], [10, 22]], "#bfe8ff"); k.poly([[24, 20], [30, 12], [36, 24], [30, 28]], "#8ea6e0");
+    k.poly([[128, HZ], [128, 10], [118, 4], [106, 20], [98, 18], [86, 38], [76, HZ]], "#2a2d55"); k.poly([[128, 22], [119, 5], [110, 20], [118, 26]], "#8ea6e0");
+    for (let i = 0; i < 60; i++) { const x = (hash(i, 1) * W) | 0, y = 14 + ((hash(i, 2) * 34) | 0); if (x < 40 + (y - 14) * 0.3 || x > 90 - (y - 14) * 0.3) rc(x, y, 1, 3, "#1d1f4a"); }
+  });
+  const snow = still(() => { k.g.fillStyle = k.lin(0, HZ, 0, H, "#6fa8ff", "#8ea6e0", "#bfe8ff"); k.g.fillRect(0, HZ, W, H - HZ); });
+  return (t, v) => {
+    k.begin();
+    k.g.fillStyle = k.lin(0, 0, 0, HZ, "#0b0a24", "#1a3a7a", mixHex("#2a2d55", "#9a8ad0", v)); k.g.fillRect(0, 0, W, HZ);
+    k.glow(64, 44, 20 + 16 * v, "255,150,200", 0.15 + 0.4 * v);
+    // when something goes off, the whole canyon lights up
+    const bp = (t % 3) / 3, boom = bp > 0.62 && bp < 0.8 ? 1 - (bp - 0.62) / 0.18 : 0, bxx = ((t / 3) | 0) % 2 ? 20 : 108, byy = 16;
+    const S = { amb: `rgb(${mixN(80, 150, v)},${mixN(90, 155, v)},${mixN(150, 210, v)})`, lights: [[64, 44, 60 + 30 * v, "255,170,210", 0.2 + 0.4 * v], [bxx, byy, 70, "255,190,90", boom]] };
+    lay(peaks, S); lay(snow, S);
+    if (boom) k.glow(bxx, byy, 26, "255,190,90", boom * 0.8);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      for (let i = 0; i < 16; i++) rc(44 + ((hash(i, 9) * 42) | 0), (hash(i, 8) * 26) | 0, 1, 1, "#e4f4ff");
+      // pines rushing past on the canyon floor
+      const sp = 0.35 + 0.4 * v;
+      for (let i = 0; i < 16; i++) {
+        const z = (hash(i, 3) + t * sp * 0.6) % 1, q = z * z, side = i % 2 ? 1 : -1, x = Math.round(64 + side * (8 + hash(i, 4) * 26) * (0.3 + q * 3)), y = Math.round(HZ + 2 + q * 50), h = 2 + Math.round(q * 15);
+        for (let r = 0; r < h; r++) { const w = 1 + ((r % 5) + r * 0.35) * 0.6 | 0; rc(x - w, y - h + r, w * 2 + 1, 1, r % 5 === 0 ? "#e4f4ff" : "#0b4a26"); }
+      }
+      // a missile climbs, smoke behind it, a lock-on box around it, then the burst
+      if (bp < 0.62) { const f = bp / 0.62, x0 = bxx < 64 ? 4 : 124, x = Math.round(x0 + (bxx - x0) * f), y = Math.round(92 + (byy - 92) * f);
+        for (let i = 1; i < 14; i++) { const g = f - i * 0.03; if (g < 0) break; const xx = Math.round(x0 + (bxx - x0) * g), yy = Math.round(92 + (byy - 92) * g); rc(xx - (i > 6 ? 1 : 0), yy, i > 6 ? 3 : 2, 2, i < 3 ? "#ffc83d" : i < 5 ? "#ff7a3d" : "#b9addf"); }
+        rc(x, y - 4, 2, 5, "#ffffff"); rc(x, y - 5, 2, 1, "#c4502a");
+        if (((t * 6) | 0) % 2) for (const [a, b] of [[-6, -9], [6, -9], [-6, 4], [6, 4]]) { rc(x + a, y + b, 2, 1, "#ff4f9a"); rc(x + a + (a > 0 ? 1 : 0), y + b + (b > 0 ? -1 : 1), 1, 1, "#ff4f9a"); } }
+      else if (boom) { const r = 3 + (1 - boom) * 9; k.ell(bxx, byy, r, r, boom > 0.5 ? "#ffc83d" : "#ff7a3d"); k.ell(bxx, byy, r * 0.5, r * 0.5, "#fff4cc"); for (let i = 0; i < 10; i++) { const a = i * 0.63, d = r + 3; rc(Math.round(bxx + Math.cos(a) * d), Math.round(byy + Math.sin(a) * d), 1, 1, "#ffe08a"); } }
+      // the sleigh from behind, banking along the canyon floor
+      const x = Math.round(64 + Math.sin(t * 0.9) * 30), y = 80 + Math.round(Math.sin(t * 1.7) * 2), b = Math.round(Math.cos(t * 0.9) * 2);
+      for (const [dx, dy] of [[-4, -8], [3, -8], [-3, -12], [3, -12]]) { rc(x + dx + b, y + dy, 3, 3, "#8a5a2a"); rc(x + dx + b, y + dy - 2, 1, 2, "#f4d6a0"); rc(x + dx + b + 2, y + dy - 2, 1, 2, "#f4d6a0"); }
+      rc(x + b, y - 15, 2, 2, "#ff4f9a");
+      rc(x - 8, y, 17, 7, "#8a3a4a"); rc(x - 7, y, 15, 6, "#c4502a"); rc(x - 8, y, 17, 1, "#ffc83d"); rc(x - 9, y + 8, 3, 1, "#ffc83d"); rc(x + 7, y + 8, 3, 1, "#ffc83d"); rc(x - 8, y + 7, 1, 1, "#ffc83d"); rc(x + 8, y + 7, 1, 1, "#ffc83d");
+      rc(x - 3, y - 5, 7, 5, "#ff4f9a"); rc(x - 3, y - 1, 7, 1, "#ffffff"); rc(x - 2, y - 8, 5, 3, "#c4502a"); rc(x - 2, y - 6, 5, 1, "#ffffff"); rc(x + 2, y - 9, 2, 2, "#ffffff"); k.ell(x - 6, y - 2, 3, 3, "#7a4206");
+      for (let i = 0; i < 24; i++) { const a = hash(i, 11) * 6.28, d = ((hash(i, 12) + t * (0.4 + 0.5 * v)) % 1); const xx = 64 + Math.cos(a) * d * 90, yy = 44 + Math.sin(a) * d * 70; rc(xx | 0, yy | 0, 1, d > 0.6 ? 2 : 1, "#e4f4ff"); }
+    });
+    return art;
+  };
+}
+
+const SCENES = { korysbigwater: korysBigWater(), silentnightww3: silentNightWW3(), topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
