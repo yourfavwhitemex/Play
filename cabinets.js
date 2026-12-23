@@ -306,7 +306,59 @@ function silentNight() {
   };
 }
 
-const SCENES = { floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
+/* ───────── TOP SHELF: a corner shop at sunset, jars on the shelves, a bag on the scale ───────── */
+function topShelf() {
+  const back = still(() => {
+    rc(0, 0, W, H, "#6a2a4a");
+    k.g.fillStyle = k.lin(0, 6, 0, 58, "#ff4f9a", "#ff7a3d", "#ffc83d"); k.g.fillRect(34, 6, 60, 52);          // the window
+    k.ell(64, 44, 12, 12, "#ffe08a");
+    k.poly([[34, 58], [34, 50], [46, 47], [58, 51], [74, 46], [94, 51], [94, 58]], "#701560");
+    rc(32, 4, 64, 2, "#3a1d02"); rc(32, 58, 64, 2, "#3a1d02"); rc(32, 4, 2, 56, "#3a1d02"); rc(94, 4, 2, 56, "#3a1d02");
+  });
+  // jars: glass, lid, buds
+  const jar = (x, y, c, hi) => {
+    rc(x, y, 9, 10, "#bfe8ff"); rc(x + 1, y + 1, 7, 8, "#6a5c50");
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) rc(x + 1 + i, y + 3 + j, 1, 1, hash(i + x, j + y) < 0.3 ? hi : c);
+    rc(x - 1, y - 2, 11, 2, "#b9addf"); rc(x + 1, y + 1, 1, 6, "#ffffff");
+  };
+  const JARS = [["#4fb04a", "#8ad06a"], ["#4a1f7a", "#9a8ad0"], ["#ff7a3d", "#ffc83d"], ["#2f7a3a", "#4fb04a"], ["#b0228f", "#ff9ccb"]];
+  const shelves = still(() => {
+    let n = 0;
+    for (const y of [26, 52]) for (const x0 of [2, 98]) {
+      if (x0 === 98 && y === 52) continue;                                                                    // the scale stands here
+      rc(x0 - 2, y, 32, 3, "#b0228f"); rc(x0 - 2, y, 32, 1, "#ff4f9a"); rc(x0 - 2, y + 3, 32, 1, "#3a1d02");
+      for (const dx of [2, 16]) { const [c, h] = JARS[n++ % JARS.length]; jar(x0 + dx, y - 10, c, h); }
+    }
+    rc(0, 76, W, 20, "#8a5a2a"); rc(0, 76, W, 2, "#f4d6a0"); rc(0, 78, W, 1, "#3a1d02");                      // the counter
+    for (let x = 0; x < W; x += 16) rc(x, 80, 1, 16, "#6a3a2a");
+    rc(99, 64, 25, 2, "#e4f4ff"); rc(110, 66, 3, 2, "#6a5c50"); rc(101, 68, 21, 8, "#3c3430");                // the scale
+  });
+  return (t, v) => {
+    k.begin(); k.g.drawImage(back, 0, 0);
+    k.glow(64, 44, 14 + 14 * v, "255,210,110", 0.25 + 0.45 * v);
+    const S = { amb: `rgb(${mixN(112, 200, v)},${mixN(84, 165, v)},${mixN(120, 170, v)})`, lights: [[64, 40, 60 + 50 * v, "255,180,100", 0.3 + 0.5 * v]] };
+    lay(shelves, S, [[0, 1.2, 64, 30, 120, "255,225,160", 0.5 * v]]);
+    const art = k.crush();
+    k.on(k.actx, () => {
+      // a pour every 4 s: buds drop, the pile grows, the readout climbs, then it seals green
+      const p = (t % 4) / 4, pour = Math.min(1, p / 0.7), done = p > 0.7;
+      const pile = Math.round(pour * 5);
+      for (let r = 0; r < pile; r++) { const w = 13 - r * 2; for (let i = 0; i < w; i++) rc(111 - (w >> 1) + i, 63 - r, 1, 1, hash(i, r) < 0.35 ? "#8ad06a" : "#4fb04a"); }
+      if (!done) for (let i = 0; i < 4; i++) { const f = (t * 1.6 + i / 4) % 1, y = 32 + f * f * (30 - pile); rc(109 + ((hash(i, 4) * 5) | 0), y | 0, 2, 2, i % 2 ? "#8ad06a" : "#4fb04a"); }
+      rc(103, 69, 17, 6, "#04210f");
+      for (let i = 0; i < 5; i++) rc(104 + i * 3, 71, 2, 2, i < Math.round(pour * 5) ? (done ? "#8ad06a" : "#ffc83d") : "#0b4a26");
+      if (done && ((t * 6) | 0) % 2) for (const [x, y] of [[100, 58], [122, 56], [111, 53]]) { rc(x, y - 1, 1, 3, "#fff4cc"); rc(x - 1, y, 3, 1, "#fff4cc"); }
+      // order tickets waiting on the counter
+      for (const [x, c] of [[4, "#ff4f9a"], [18, "#ffc83d"]]) { const b = v > 0.3 && ((t * 2 + x) | 0) % 4 === 0 ? 1 : 0; rc(x, 63 - b, 11, 13, "#fff4cc"); rc(x, 63 - b, 11, 2, c); for (const y of [67, 70, 73]) rc(x + 2, y - b, y === 73 ? 4 : 7, 1, "#6a5c50"); }
+      // the boss's camera, sweeping the shop with its light on
+      const cx = Math.round(Math.sin(t * 0.9) * 2); rc(110, 2, 2, 4, "#3c3430"); rc(105 + cx, 6, 11, 5, "#3c3430"); rc(103 + cx, 7, 2, 3, "#6a5c50");
+      rc(113 + cx, 7, 1, 1, ((t * 2) | 0) % 2 ? "#ff4f9a" : "#6a2a4a");
+    });
+    return art;
+  };
+}
+
+const SCENES = { topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;

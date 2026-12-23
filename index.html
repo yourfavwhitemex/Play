@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Arcade</title>
-<meta name="description" content="Every game, one cabinet: SILENT NIGHT '96, GOLFFELLAS, OPEN HOUSE '96, FLOODED LA, The Fernando Mendoza Experience and Cleeroy's Cock Fight Club.">
+<meta name="description" content="Every game, one cabinet: SILENT NIGHT '96, TOP SHELF, GOLFFELLAS, OPEN HOUSE '96, FLOODED LA, The Fernando Mendoza Experience and Cleeroy's Cock Fight Club.">
 <meta name="theme-color" content="#120b22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="The Arcade">
@@ -91,6 +91,8 @@ h2 .dot.g{background:#58f29a;box-shadow:0 0 10px #58f29a}
 .desc{color:var(--dim);font-size:15px;line-height:1.35}
 .go{margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:400 12px 'Silkscreen',monospace;color:var(--gold)}
 .go span:first-child{white-space:nowrap;flex:none}
+.card.soon{cursor:default}
+.card.soon .go span:first-child{color:#b9addf;animation:none}
 .go span:last-child{color:#8c80b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--dim);padding:20px 0;display:none}
 footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padding:30px 16px 40px}
@@ -131,22 +133,29 @@ footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padd
 import { play, setSound, soundIsOn, fireworkAt, burstAt, irisTo } from "./arcade-fx.js";
 import { mountCabinets } from "./cabinets.js";
 const games=[
- {n:"SILENT NIGHT '96",d:'Start in your own town, deliver around the world, beat the sunrise.',i:'silentnight96',live:'https://silentnight.victorianuestra.com'},
+ {n:"SILENT NIGHT '96",d:'Start over your own town, then fly the world map city to city and beat the sunrise.',i:'silentnight96',live:'https://silentnight.victorianuestra.com'},
+ {n:'TOP SHELF',d:'Weigh it, bag it, make the rush. One long weekend behind the counter in 1996.',i:'topshelf',live:'https://yourfavwhitemex.github.io/TopShelf/'},
  {n:'GOLFFELLAS',d:'Cart Path Only: Arizona. The crew takes on the three-hole Arizona Desert Cup, or races the clock in Cart Dash.',i:'golffellas',live:'https://golffellas.victorianuestra.com'},
- {n:"OPEN HOUSE '96",d:'Lauren works the listings, starting with The Bungalow.',i:'openhouse96',live:'https://openhouse96.victorianuestra.com'},
+ {n:"OPEN HOUSE '96",d:'Stage the house, catch the dog, start a bidding war. Lauren has four houses to sell.',i:'openhouse96',live:'https://openhouse96.victorianuestra.com'},
  {n:'FLOODED LA',d:'Outrun the flood. Beat the bell. Rain-soaked Downtown LA.',i:'floodedla',live:'https://floodedla.victorianuestra.com'},
- {n:'The Fernando Mendoza Experience',d:'A pixel football career on and off the field.',i:'mendoza',live:'https://mendozaexperience.victorianuestra.com'},
+ {n:'The Fernando Mendoza Experience',d:'Rookie quarterback, big Las Vegas week: media, Mom, the playbook, the Strip, then Sunday. Unofficial fan game.',i:'mendoza',live:'https://mendozaexperience.victorianuestra.com'},
  {n:"Cleeroy's Cock Fight Club",d:'Two X profiles step into the ring. The AI does the fighting.',i:'cockfightclub',live:'https://cleeroysfightclub.victorianuestra.com'}
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const host=u=>u.replace(/^https:\/\//,'');
-const card=g=>`<a class="card px" href="${esc(g.live)}" data-scene="${esc(g.i)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
+const card=g=>`<a class="card px${g.check?' soon':''}" href="${esc(g.live)}"${g.check?' aria-disabled="true"':''} data-scene="${esc(g.i)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
  <div class="scr"><img class="ico" src="icons/${g.i}.png?v=2" alt="${esc(g.n)} icon" width="180" height="180"><i class="pwr"></i></div>
  <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.d)}</span>
- <span class="go"><span>▶ PLAY</span><span>${esc(host(g.live))}</span></span></div></a>`;
+ <span class="go"><span>${g.check?'OPENING SOON':'▶ PLAY'}</span><span>${g.check?'':esc(host(g.live))}</span></span></div></a>`;
 const grid=document.getElementById('live');
 grid.innerHTML=games.map(card).join('');
 document.getElementById('count').textContent=games.length+' games';
+// a game with `check` (a small image on its own site) says OPENING SOON until that site answers, then opens by itself
+games.forEach((g,i)=>{ if(!g.check) return;
+  const c=grid.children[i], im=new Image();
+  im.onload=()=>{c.classList.remove('soon');c.removeAttribute('aria-disabled');const s=c.querySelectorAll('.go span');s[0].textContent='▶ PLAY';s[1].textContent=host(g.live)};
+  im.src=g.live+g.check;
+});
 for(const b of document.querySelectorAll('.bulbs'))b.innerHTML='<i></i>'.repeat(18);
 
 // living cabinet screens (cabinets.js); a select blip when one powers up under the pointer or keyboard
@@ -179,8 +188,8 @@ snd.addEventListener('click',()=>{setSound(!soundIsOn());paint();play('hap-click
 // insert coin: a burst on the cabinet, then the iris closes on it and the game loads
 let going=false;
 grid.addEventListener('click',e=>{
-  const a=e.target.closest('a.card'); if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
-  e.preventDefault(); if(going) return; going=true;
+  const a=e.target.closest('a.card'); if(!a||!a.classList.contains('soon')&&(e.metaKey||e.ctrlKey||e.shiftKey||e.button)) return;
+  e.preventDefault(); if(a.classList.contains('soon')){play('hap-click',.4);return} if(going) return; going=true;
   const r=a.querySelector('.ico').getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
   play('hap-coin',.5); burstAt(x,y);
   setTimeout(()=>{play('hap-start',.5);irisTo(x,y,()=>{going=false;location.href=a.href},.5)},320);
