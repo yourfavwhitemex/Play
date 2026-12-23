@@ -14,6 +14,10 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 
 To add a game: put its 180×180 app icon in `icons/` and add an entry to the `games` list in `index.html`. If the game isn't online yet, give it a `check` (a small image on its site): the card says OPENING SOON until that image loads, then turns into PLAY by itself.
 
+## Media kits
+
+The Media kits tab (https://play.victorianuestra.com/#media) links to each game's own `/press/` page. To add one: put a 720×405 cover in `kits/` and add an entry to the `kits` list in `index.html`.
+
 ## Look and feel
 
 - Logo and app icons: a pixel arcade cabinet (`logo.png`, `favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512*.png`), plus `og-image.png` for link previews.

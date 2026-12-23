@@ -63,6 +63,23 @@ h1{margin:0;font:700 clamp(44px,11vw,104px)/.95 'Pixelify Sans',monospace;letter
 #q{font:16px 'Pixelify Sans',monospace;min-height:44px;padding:0 14px;width:min(260px,100%);background:#0b0616;color:var(--ink);border:0;border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
 #q::placeholder{color:#8c80b5}
 
+/* tabs: the games, and their media kits */
+.tabs{display:flex;gap:8px;margin-top:22px;border-bottom:4px solid var(--line)}
+.tab{font:400 clamp(13px,3.6vw,16px) 'Silkscreen',monospace;min-height:48px;padding:0 clamp(12px,3.4vw,22px);background:var(--bg2);color:var(--dim);border:0;border-radius:4px 4px 0 0;cursor:pointer;box-shadow:inset 0 0 0 3px var(--line);white-space:nowrap}
+.tab[aria-selected=true]{background:var(--gold);color:#1a0f00;box-shadow:none}
+.tab:focus-visible,.kit a:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+[hidden]{display:none!important}
+
+/* media kits */
+.kit{display:flex;flex-direction:column;background:var(--bg2);border-radius:4px;padding:10px}
+.kit .cover{display:block;position:relative;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#07040f}
+.kit .cover img{display:block;width:100%;height:100%;object-fit:cover}
+.kit:hover{--line:var(--gold)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
+.acts a{font:400 13px 'Silkscreen',monospace;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
+.acts a.main{background:var(--gold);color:#1a0f00;box-shadow:inset 0 -4px 0 #c4901a}
+.grid.kits{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+
 /* sections */
 h2{font:400 clamp(16px,2.6vw,20px)/1.2 'Silkscreen',monospace;margin:34px 0 4px;color:var(--ink);display:flex;align-items:center;gap:10px}
 h2 .dot{width:12px;height:12px;background:var(--pink);box-shadow:0 0 10px var(--pink)}
@@ -112,17 +129,29 @@ footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padd
     <div class="bulbs b" aria-hidden="true"></div>
   </header>
 
+  <div class="tabs" role="tablist" aria-label="Games or media kits">
+    <button class="tab" role="tab" id="t-live" aria-controls="s-live" aria-selected="true">Games</button>
+    <button class="tab" role="tab" id="t-media" aria-controls="s-media" aria-selected="false" tabindex="-1">Media kits</button>
+  </div>
+
   <div class="bar">
     <input id="q" type="search" placeholder="Find a game…" aria-label="Find a game" autocomplete="off">
     <button class="chip" id="snd" aria-pressed="true">♪ ON</button>
   </div>
 
-  <section id="s-live">
+  <section id="s-live" role="tabpanel" aria-labelledby="t-live">
     <h2><span class="dot g"></span>Now playing</h2>
     <p class="note">Playable on any phone. Share these links with anyone.</p>
     <p class="hint">← → to pick · Enter to play</p>
     <div class="grid live" id="live"></div>
     <p class="empty" id="none">No game by that name yet.</p>
+  </section>
+
+  <section id="s-media" role="tabpanel" aria-labelledby="t-media" hidden>
+    <h2><span class="dot"></span>Media kits</h2>
+    <p class="note">Trailers, screenshots, logos and ready-to-use copy.</p>
+    <div class="grid kits" id="kits"></div>
+    <p class="empty" id="nokit">No media kit by that name yet.</p>
   </section>
 
 </div>
@@ -141,6 +170,14 @@ const games=[
  {n:'The Fernando Mendoza Experience',d:'Rookie quarterback, big Las Vegas week: media, Mom, the playbook, the Strip, then Sunday. Unofficial fan game.',i:'mendoza',live:'https://mendozaexperience.victorianuestra.com'},
  {n:"Cleeroy's Cock Fight Club",d:'Two X profiles step into the ring. The AI does the fighting.',i:'cockfightclub',live:'https://cleeroysfightclub.victorianuestra.com'}
 ];
+// media kits: `press` is the kit page, `trailer` and `zip` are files inside it
+const kits=[
+ {n:'GOLFFELLAS',i:'golffellas',press:'https://golffellas.victorianuestra.com/press/',has:'13 screenshots, the crew, key art, app icon, fact sheet',trailer:'trailer/golffellas-trailer.mp4',zip:'golffellas-presskit.zip'},
+ {n:"OPEN HOUSE '96",i:'openhouse96',press:'https://openhouse96.victorianuestra.com/press/',has:'8 screenshots, logo, poster, banner, fact sheet',trailer:'trailer.mp4'},
+ {n:'FLOODED LA',i:'floodedla',press:'https://floodedla.victorianuestra.com/press/',has:'6 screenshots, logo, key art, banner, fact sheet',trailer:'trailer.mp4'},
+ {n:'The Fernando Mendoza Experience',i:'mendoza',press:'https://mendozaexperience.victorianuestra.com/press/',has:'14 screenshots, logo, key art, banner, fact sheet. Unofficial fan game.',trailer:'trailer.mp4',zip:'fernando-mendoza-experience-press-kit.zip'},
+ {n:"Cleeroy's Cock Fight Club",i:'cockfightclub',press:'https://cleeroysfightclub.victorianuestra.com/press/',has:'6 screenshots, the roosters, logo, key art, fact sheet',trailer:'trailer.mp4'}
+];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const host=u=>u.replace(/^https:\/\//,'');
 const card=g=>`<a class="card px${g.check?' soon':''}" href="${esc(g.live)}"${g.check?' aria-disabled="true"':''} data-scene="${esc(g.i)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
@@ -149,7 +186,12 @@ const card=g=>`<a class="card px${g.check?' soon':''}" href="${esc(g.live)}"${g.
  <span class="go"><span>${g.check?'OPENING SOON':'▶ PLAY'}</span><span>${g.check?'':esc(host(g.live))}</span></span></div></a>`;
 const grid=document.getElementById('live');
 grid.innerHTML=games.map(card).join('');
-document.getElementById('count').textContent=games.length+' games';
+const kitGrid=document.getElementById('kits');
+kitGrid.innerHTML=kits.map(g=>`<article class="kit px" data-n="${esc(g.n.toLowerCase())}">
+ <a class="cover" href="${esc(g.press)}" tabindex="-1" aria-hidden="true"><img src="kits/${g.i}.webp" alt="" width="720" height="405" loading="lazy"></a>
+ <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.has)}</span>
+ <div class="acts"><a class="main" href="${esc(g.press)}" aria-label="Open the ${esc(g.n)} media kit">Open kit</a><a href="${esc(g.press+g.trailer)}" aria-label="Watch the ${esc(g.n)} trailer">Trailer</a>${g.zip?`<a href="${esc(g.press+g.zip)}" aria-label="Download the ${esc(g.n)} media kit">Download</a>`:''}</div></div></article>`).join('');
+document.getElementById('count').textContent=games.length+' games · '+kits.length+' media kits';
 // a game with `check` (a small image on its own site) says OPENING SOON until that site answers, then opens by itself
 games.forEach((g,i)=>{ if(!g.check) return;
   const c=grid.children[i], im=new Image();
@@ -172,12 +214,23 @@ grid.addEventListener('keydown',e=>{
 });
 
 // search
-const q=document.getElementById('q'), none=document.getElementById('none');
+const q=document.getElementById('q'), none=document.getElementById('none'), nokit=document.getElementById('nokit');
 q.addEventListener('input',()=>{
-  const t=q.value.trim().toLowerCase(); let shown=0;
-  for(const c of grid.children){const ok=!t||c.dataset.n.includes(t); c.style.display=ok?'':'none'; shown+=ok}
-  none.style.display=shown?'none':'block';
+  const t=q.value.trim().toLowerCase();
+  for(const [g,msg] of [[grid,none],[kitGrid,nokit]]){
+    let shown=0;
+    for(const c of g.children){const ok=!t||c.dataset.n.includes(t); c.style.display=ok?'':'none'; shown+=ok}
+    msg.style.display=shown?'none':'block';
+  }
 });
+
+// tabs; /#media opens straight on the media kits
+const tabs=[...document.querySelectorAll('.tab')];
+const pick=(id,focus)=>{for(const t of tabs){const on=t.id===id; t.setAttribute('aria-selected',on); t.tabIndex=on?0:-1; document.getElementById(t.getAttribute('aria-controls')).hidden=!on; if(on&&focus)t.focus()}};
+const fromHash=()=>pick(location.hash==='#media'?'t-media':'t-live');
+for(const t of tabs) t.addEventListener('click',()=>{play('hap-click',.4);pick(t.id);history.replaceState(null,'',t.id==='t-media'?'#media':location.pathname)});
+document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;e.preventDefault();const n=tabs.find(t=>t!==document.activeElement);n.click();n.focus()});
+addEventListener('hashchange',fromHash); fromHash();
 
 // sound toggle
 const snd=document.getElementById('snd');
