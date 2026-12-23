@@ -5,7 +5,7 @@ Directory page for my browser games, served with GitHub Pages at https://play.vi
 | Game | Play |
 |---|---|
 | SILENT NIGHT '96 | https://silentnight.victorianuestra.com (own repo, `silent-night-96`; the old folder here only forwards players) |
-| TOP SHELF | https://yourfavwhitemex.github.io/TopShelf/ |
+| TOP SHELF | https://topshelf.victorianuestra.com |
 | GOLFFELLAS | https://golffellas.victorianuestra.com |
 | OPEN HOUSE '96 | https://openhouse96.victorianuestra.com |
 | FLOODED LA | https://floodedla.victorianuestra.com |
