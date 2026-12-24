@@ -411,7 +411,63 @@ function korysBigWater() {
   };
 }
 
-const SCENES = { korysbigwater: korysBigWater(), topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
+/* ───────── RETROKINGS: DAILY GRIND: the court at night, jerseys on the line, a tee on the press ───────── */
+function dailyGrind() {
+  // its own palette: blacktop, chrome and one red
+  const q = PixelKit({ w: W, h: H, spread: 10, palette: ["#07080c", "#0e1118", "#161a24", "#1f2430", "#2b303c", "#3a404e", "#525a6b", "#7b8496", "#aeb6c6", "#dfe4ee", "#ffffff", "#3d0a10", "#6e1119", "#a3151f", "#d4202c", "#f2505a", "#1a2338", "#263456", "#3a4d7a", "#7a5a1c", "#c48a22", "#f0b92c", "#ffe29a", "#e0702a", "#8a3d16"] });
+  const { rc } = q;
+  const draw = f => { const c = document.createElement("canvas"); c.width = W; c.height = H; q.on(c.getContext("2d"), f); return c; };
+  const back = draw(() => {
+    q.g.fillStyle = q.lin(0, 0, 0, 56, "#07080c", "#161a24", "#263456"); q.g.fillRect(0, 0, W, 56);
+    q.ell(26, 12, 6, 6, "#dfe4ee"); rc(23, 10, 2, 2, "#aeb6c6"); rc(27, 13, 3, 2, "#aeb6c6");
+    for (let x = 0; x < W; x += 5) { const h = 4 + ((hash(x, 1) * 10) | 0); rc(x, 56 - h, 5, h, "#0e1118"); }
+    for (const [x, h] of [[7, 34], [84, 28], [98, 36]]) { rc(x, 56 - h, 1, h, "#07080c"); for (const [a, b] of [[-5, 2], [-4, 0], [-2, -1], [2, -1], [4, 0], [5, 2]]) rc(x + a - 1, 56 - h + b, 3, 1, "#07080c"); }
+  });
+  const court = draw(() => {
+    rc(0, 56, W, 40, "#525a6b"); for (let i = 0; i < 150; i++) rc((hash(i, 1) * W) | 0, 57 + ((hash(i, 2) * 38) | 0), 2, 1, i % 2 ? "#3a404e" : "#7b8496");
+    q.poly([[44, 60], [84, 60], [104, 96], [24, 96]], "#d4202c"); rc(0, 58, W, 2, "#ffffff");
+    for (let y = 60; y < 96; y++) { const f = (y - 60) / 36; rc(Math.round(43 - 20 * f), y, 2, 1, "#ffffff"); rc(Math.round(84 + 20 * f), y, 2, 1, "#ffffff"); }
+  });
+  const post = draw(() => {
+    rc(122, 16, 3, 66, "#aeb6c6"); rc(122, 16, 1, 66, "#ffffff"); rc(118, 81, 10, 3, "#3a404e"); rc(114, 24, 9, 2, "#7b8496");
+    rc(96, 12, 24, 19, "#dfe4ee"); rc(96, 12, 24, 1, "#ffffff"); rc(103, 18, 10, 9, "#d4202c"); rc(105, 20, 6, 6, "#dfe4ee");
+  });
+  const SHIRTS = [[4, "#d4202c", "#ffffff"], [18, "#ffffff", "#0e1118"], [32, "#2b303c", "#dfe4ee"], [46, "#3f63d8", "#ffffff"], [60, "#f0b92c", "#0e1118"], [74, "#dfe4ee", "#d4202c"]];
+  const INKS = ["#d4202c", "#f0b92c", "#2bb8d8", "#ff5fa2"];
+  return (t, v) => {
+    q.begin(); q.g.drawImage(back, 0, 0);
+    for (let i = 0; i < 50; i++) if (hash(i, 5) < 0.3 + 0.6 * v) rc((hash(i, 3) * W) | 0, 47 + ((hash(i, 4) * 8) | 0), 1, 1, i % 3 ? "#f0b92c" : "#ffe29a");
+    const S = { amb: `rgb(${mixN(70, 120, v)},${mixN(74, 122, v)},${mixN(96, 146, v)})`, lights: [[64, 62, 46 + 50 * v, "255,244,225", 0.25 + 0.75 * v], [108, 20, 40 + 24 * v, "255,250,240", 0.3 + 0.7 * v]] };
+    for (const src of [court, post]) { const L = q.layer(() => q.g.drawImage(src, 0, 0)); q.lit(L, S); q.g.drawImage(L, 0, 0); q.release(L); }
+    q.glow(64, 2, 20 + 34 * v, "235,240,255", 0.1 + 0.3 * v);
+    const art = q.crush();
+    q.on(q.actx, () => {
+      // chain-link, just enough of it to read
+      for (let y = 30; y < 57; y += 4) for (let x = (y >> 2) % 2 * 2; x < 94; x += 4) rc(x, y, 1, 1, "#525a6b");
+      rc(0, 28, 94, 1, "#7b8496");
+      // six jerseys on the line, swinging
+      SHIRTS.forEach(([x, c, n], i) => { const w = Math.round(Math.sin(t * 1.6 + i * 0.8) * (0.4 + v * 0.8)); rc(x + 2, 28, 1, 3, "#aeb6c6"); rc(x + 7, 28, 1, 3, "#aeb6c6"); rc(x + 1 + w, 31, 3, 3, c); rc(x + 6 + w, 31, 3, 3, c); rc(x + w, 34, 10, 9, c); rc(x + 3 + w, 36, 1, 5, n); rc(x + 5 + w, 36, 3, 1, n); rc(x + 7 + w, 36, 1, 5, n); rc(x + 5 + w, 40, 3, 1, n); rc(x + 5 + w, 38, 3, 1, n); });
+      // a jumper every 3 s: up, through the net, one bounce
+      const p = (t % 3) / 3, hx = 108, rimY = 32; let bx, by, on = 0;
+      if (p < 0.45) [bx, by] = arc(p / 0.45, 70, 92, hx, 4), by = Math.round(92 + (rimY - 92) * (p / 0.45) - Math.sin(p / 0.45 * Math.PI) * 40);
+      else if (p < 0.62) { const f = (p - 0.45) / 0.17; bx = hx; by = Math.round(rimY + f * f * 50); on = f < 0.55 ? 1 : 0; }
+      else { const f = (p - 0.62) / 0.38; bx = Math.round(hx - f * 38); by = Math.round(84 + f * 8 - Math.abs(Math.sin(f * Math.PI * 2)) * 16 * (1 - f)); }
+      const ball = () => { if (by < -4) return; q.ell(bx, by, 3, 3, "#e0702a"); rc(bx - 3, by, 6, 1, "#8a3d16"); rc(bx, by - 3, 1, 6, "#8a3d16"); };
+      ball();
+      for (let i = 0; i < 6; i++) { const sw = on ? ((i % 2) ? 1 : -1) : 0; rc(103 + i * 2 + sw, rimY + 1, 1, 9 + on * 2, "#dfe4ee"); } for (const y of [3, 6]) rc(104, rimY + y, 9, 1, "#aeb6c6"); rc(102, rimY, 13, 2, "#e0702a");
+      // the press, bottom left: squeegee across, frame up, a fresh print, next tee
+      const c = (t % 4) / 4, ink = INKS[((t / 4) | 0) % 4], pull = Math.min(1, c / 0.45), up = c > 0.52;
+      rc(2, 90, 34, 5, "#161a24"); rc(4, 88, 30, 2, "#7b8496");
+      rc(8, 70, 22, 18, "#ffffff"); rc(4, 71, 5, 7, "#ffffff"); rc(29, 71, 5, 7, "#ffffff"); rc(16, 70, 6, 2, "#aeb6c6"); rc(8, 87, 22, 1, "#aeb6c6");
+      const w = Math.round(14 * (up ? 1 : pull)); rc(12, 75, w, 8, ink); if (w > 10) { rc(14, 77, 2, 4, "#ffffff"); rc(17, 77, 2, 4, "#ffffff"); rc(20, 77, 2, 4, "#ffffff"); }
+      if (!up) { rc(6, 68, 26, 2, "#7b8496"); rc(6, 88, 26, 1, "#7b8496"); rc(6, 68, 2, 21, "#7b8496"); rc(30, 68, 2, 21, "#7b8496"); rc(10 + w, 71, 3, 15, "#7a5a1c"); rc(12 + w, 73, 1, 11, ink); }
+      else { rc(6, 58, 26, 8, "#525a6b"); rc(8, 60, 22, 4, "#aeb6c6"); if (((t * 6) | 0) % 2) for (const [x, y] of [[5, 82], [33, 82], [31, 69]]) { rc(x, y - 1, 1, 3, "#ffe29a"); rc(x - 1, y, 3, 1, "#ffe29a"); } }
+    });
+    return art;
+  };
+}
+
+const SCENES = { dailygrind: dailyGrind(), korysbigwater: korysBigWater(), topshelf: topShelf(), floodedla: floodedLA(), golffellas: golffellas(), openhouse96: openHouse(), mendoza: mendoza(), cockfightclub: cockFightClub(), silentnight96: silentNight() };
 
 /* ───────── wiring: one painter, one loop, every cabinet ───────── */
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
