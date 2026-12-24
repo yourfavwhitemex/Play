@@ -15,162 +15,160 @@
 <meta property="og:description" content="Every game, one cabinet.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://play.victorianuestra.com/">
-<meta property="og:image" content="https://play.victorianuestra.com/og-image.png">
+<meta property="og:image" content="https://play.victorianuestra.com/og-image.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://play.victorianuestra.com/og-image.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<meta name="twitter:image" content="https://play.victorianuestra.com/og-image.png?v=3">
+<link rel="preload" href="fonts/jersey25.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* VOICE: late-night arcade, playful but tidy, same '96 pixel world as the games
-   IDEA: an arcade cabinet's game-select screen, each game a lit cabinet screen
-   PICTURE: glowing marquee over a floor of CRT tiles, each with its own scene
-   COLOUR and TYPE: deep plum night, sodium gold, hot pink; Pixelify Sans + Silkscreen
-   LAYOUT: marquee band, filter chips, big "Live" row of 3, then the workshop grid */
-:root{color-scheme:dark;--bg:#120b22;--bg2:#1c1235;--ink:#f6f1ff;--dim:#b9addf;--gold:#ffc83d;--pink:#ff4f9a;--line:#3a2a63}
-:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+/* A '90s arcade: the room at the top, its carpet underfoot, and every game a cabinet you walk up to.
+   Each cabinet wears its game's colour (--c). Gold means "press this". Jersey 25 on the signs, Jersey 15 to read, Silkscreen on the keys. */
+@font-face{font-family:'Jersey 25';src:url(fonts/jersey25.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Jersey 15';src:url(fonts/jersey15.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Silkscreen';src:url(fonts/silkscreen.woff2) format('woff2');font-display:swap}
+:root{color-scheme:dark;--bg:#120b22;--bg2:#1c1235;--ink:#f6f1ff;--dim:#c6bce6;--gold:#ffc83d;--pink:#ff4f9a;--line:#4a2f80;--black:#07040f}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--bg)}
-body{margin:0;background:radial-gradient(ellipse 120% 60% at 50% 0,#2b1653 0,var(--bg) 60%);color:var(--ink);font:17px/1.5 'Pixelify Sans',ui-monospace,monospace;overflow-x:clip;min-height:100vh}
-a{color:inherit}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
-.px{box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line)}
-
-/* marquee */
-.marquee{position:relative;margin:clamp(8px,3vw,28px) auto 0;padding:clamp(22px,4vw,40px) 16px clamp(18px,3vw,30px);text-align:center;background:linear-gradient(#2a1550,#170c30);border-radius:4px;overflow:hidden}
-.marquee::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(255,200,61,.12) 22px 26px);pointer-events:none}
-.bulbs{position:absolute;left:0;right:0;height:10px;display:flex;justify-content:space-around}
-.bulbs.t{top:8px}.bulbs.b{bottom:8px}
-.bulbs i{width:8px;height:8px;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:blink 1.2s steps(1) infinite}
-.bulbs i:nth-child(2n){animation-delay:.6s}
-@keyframes blink{50%{opacity:.25;box-shadow:none}}
-h1{margin:0;font:700 clamp(44px,11vw,104px)/.95 'Pixelify Sans',monospace;letter-spacing:2px;color:var(--gold);text-shadow:4px 4px 0 var(--pink),8px 8px 0 #4a1f7a;text-wrap:balance}
-.logo{display:block;width:clamp(72px,16vw,112px);height:auto;margin:0 auto 10px;image-rendering:pixelated;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
-.marquee{cursor:pointer}
-#fx{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;pointer-events:none;z-index:50}
-.sub{margin:14px 0 0;font:400 clamp(13px,2.4vw,16px)/1.3 'Silkscreen',monospace;color:var(--dim)}
-.sub b{color:var(--ink);font-weight:400}
-
-/* controls */
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:22px}
-#snd{min-width:132px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font:400 14px 'Silkscreen',monospace;min-height:44px;padding:0 16px;background:var(--bg2);color:var(--dim);border:0;cursor:pointer;border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
-.chip[aria-pressed=true]{background:var(--gold);color:#1a0f00;box-shadow:inset 0 -4px 0 #c4901a}
-.chip:focus-visible,.card:focus-visible,#q:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
-#q{font:16px 'Pixelify Sans',monospace;min-height:44px;padding:0 14px;width:min(260px,100%);background:#0b0616;color:var(--ink);border:0;border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
-#q::placeholder{color:#8c80b5}
-
-/* tabs: the games, and their media kits */
-.tabs{display:flex;gap:8px;margin-top:22px;border-bottom:4px solid var(--line)}
-.tab{font:400 clamp(13px,3.6vw,16px) 'Silkscreen',monospace;min-height:48px;padding:0 clamp(12px,3.4vw,22px);background:var(--bg2);color:var(--dim);border:0;border-radius:4px 4px 0 0;cursor:pointer;box-shadow:inset 0 0 0 3px var(--line);white-space:nowrap}
-.tab[aria-selected=true]{background:var(--gold);color:#1a0f00;box-shadow:none}
-.tab:focus-visible,.kit a:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+html{background:var(--bg);scroll-behavior:smooth}
+body{margin:0;background:var(--bg) var(--carpet,none) 50% 0/288px;image-rendering:pixelated;color:var(--ink);font:20px/1.3 'Jersey 15',ui-monospace,monospace;overflow-x:clip;min-height:100vh}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;pointer-events:none;z-index:50}
+.band{padding:0 max(4vw,14px);max-width:1280px;margin:0 auto}
+
+/* the room */
+.hero{position:relative;overflow:hidden;background:#0d0818;border-bottom:6px solid var(--black)}
+#room{display:block;position:relative;left:50%;transform:translateX(-50%);image-rendering:pixelated}
+
+/* the counter: tabs, search, sound */
+.counter{background:var(--bg2);border-bottom:6px solid var(--black);box-shadow:inset 0 4px 0 var(--line)}
+.counter .band{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:14px;padding-bottom:12px}
+.tabs{display:flex;gap:8px;margin-right:auto}
+.key{font:400 15px/1 'Silkscreen',monospace;min-height:46px;padding:0 16px;background:#2a1b50;color:var(--dim);border:0;box-shadow:0 0 0 3px var(--black),inset 0 -4px 0 #1a1036;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.key:hover{color:var(--ink)}
+.key:active{transform:translateY(2px)}
+.go:active{box-shadow:0 0 0 3px var(--black),inset 0 4px 0 #c4901a}   /* no transform here: it would shrink the whole-cabinet tap area mid-press */
+.key[aria-selected=true],.key.main{background:var(--gold);color:#1a0f00;box-shadow:0 0 0 3px var(--black),inset 0 -4px 0 #c4901a}
+.key svg{display:block;width:20px;height:20px;fill:currentColor}
+.key.sq{padding:0;width:46px}
+#q{font:21px 'Jersey 15',monospace;min-height:46px;padding:0 14px;width:230px;background:var(--black);color:var(--ink);border:0;border-radius:0;box-shadow:0 0 0 3px var(--black),inset 0 0 0 2px var(--line);appearance:none}
+#q::placeholder{color:#9d90c8}
+#find{display:none}
+
+/* the floor */
+.floor{padding-top:26px;padding-bottom:40px}
+.grid{display:grid;gap:26px 24px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.empty{display:none;margin:0;padding:18px 20px;background:var(--bg2);box-shadow:0 0 0 3px var(--black)}
+
+/* a cabinet */
+.cab{--side:color-mix(in srgb,var(--c) 46%,#120820);position:relative;display:flex;flex-direction:column;background:#1a1130;box-shadow:0 0 0 4px var(--side),0 0 0 8px var(--black),0 14px 0 4px rgba(7,4,15,.6);margin:8px;transition:transform .12s steps(2)}
+.cab.on{--side:var(--c);z-index:1}
+.sign{margin:0;min-height:62px;padding:8px 10px;display:flex;align-items:center;justify-content:center;text-align:center;text-wrap:balance;font:400 28px/.95 'Jersey 25',sans-serif;letter-spacing:.5px;color:#fffaf0;text-shadow:2px 2px 0 var(--black);background:linear-gradient(rgba(255,255,255,.2) 0 4px,transparent 4px),color-mix(in srgb,var(--c) 52%,#1a0b2e);border-bottom:4px solid var(--black)}
+.scr{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--black);border-bottom:4px solid var(--black)}
+.scr .world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.scr .ico{position:absolute;z-index:1;top:50%;left:50%;height:54%;width:auto;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;image-rendering:auto;box-shadow:0 6px 0 rgba(0,0,0,.45),0 0 0 3px var(--black),0 0 0 5px rgba(255,255,255,.16);transition:transform .2s steps(3),box-shadow .2s steps(3)}
+.cab.on .ico{transform:translate(-50%,-55%) scale(1.04);box-shadow:0 11px 0 rgba(0,0,0,.4),0 0 0 3px var(--black),0 0 0 5px var(--c)}
+.scr::after{content:"";position:absolute;z-index:2;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.15) 0 2px,transparent 2px 4px),radial-gradient(ellipse at 50% 45%,transparent 62%,rgba(0,0,0,.42));pointer-events:none}
+.new{position:absolute;z-index:3;top:10px;left:10px;font:400 13px/1 'Silkscreen',monospace;padding:5px 7px 6px;background:var(--gold);color:#1a0f00;box-shadow:0 0 0 3px var(--black)}
+.desc{margin:0;padding:12px 12px 14px;color:#d3cbec;font-size:21px;line-height:1.15;flex:1}
+.desc .s{display:none}
+/* the control deck */
+.deck{display:flex;align-items:center;gap:10px;padding:10px;background:linear-gradient(var(--side) 0 4px,transparent 4px),#0d0818}
+.stick{flex:none;width:34px;height:34px;margin-right:auto;image-rendering:pixelated}
+.go{font:400 16px/1 'Silkscreen',monospace;min-height:44px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;background:var(--gold);color:#1a0f00;text-decoration:none;box-shadow:0 0 0 3px var(--black),inset 0 -4px 0 #c4901a}
+.go::after{content:"";position:absolute;inset:0;z-index:4}
+.go:focus-visible{outline:0}.cab:has(.go:focus-visible){outline:3px solid #fff;outline-offset:10px}
+.cab:hover .go{background:#ffdb70}
+.share{position:relative;z-index:5;min-height:44px;width:44px}
+.cab.soon .go{background:#2a1b50;color:var(--dim);box-shadow:0 0 0 3px var(--black)}
+
+/* the big one, front of house */
+.cab.big{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:auto 1fr auto}
+.big .scr{grid-row:1/4;aspect-ratio:auto;min-height:380px;border-bottom:0;border-right:4px solid var(--black)}
+.big .scr .world{object-fit:cover}
+.big .scr .ico{height:auto;width:min(38%,230px)}
+.big .sign{font-size:clamp(46px,6.4vw,82px);min-height:120px;padding:18px}
+.big .desc{font-size:clamp(25px,2.5vw,32px);padding:26px 28px;display:flex;align-items:center}
+.big .deck{padding:18px 28px;gap:16px}
+.big .stick{width:68px;height:68px}
+.big .go{font-size:24px;min-height:60px;padding:0 34px}
+.big .share{width:60px;min-height:60px}
 
 /* media kits */
-.kit{display:flex;flex-direction:column;background:var(--bg2);border-radius:4px;padding:10px}
-.kit .cover{display:block;position:relative;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#07040f}
-.kit .cover img{display:block;width:100%;height:100%;object-fit:cover}
-.kit:hover{--line:var(--gold)}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
-.acts a{font:400 13px 'Silkscreen',monospace;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);border-radius:2px;box-shadow:inset 0 0 0 3px var(--line)}
-.acts a.main{background:var(--gold);color:#1a0f00;box-shadow:inset 0 -4px 0 #c4901a}
-.grid.kits{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.grid.kits{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kit .cover{display:block;aspect-ratio:16/9;background:var(--black);border-bottom:4px solid var(--black)}
+.kit .cover img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:auto}
+.kit .deck{flex-wrap:wrap}.kit .key{min-height:44px;font-size:14px;padding:0 13px}
 
-/* sections */
-h2{font:400 clamp(16px,2.6vw,20px)/1.2 'Silkscreen',monospace;margin:34px 0 4px;color:var(--ink);display:flex;align-items:center;gap:10px}
-h2 .dot{width:12px;height:12px;background:var(--pink);box-shadow:0 0 10px var(--pink)}
-h2 .dot.g{background:#58f29a;box-shadow:0 0 10px #58f29a}
-.note{margin:0 0 16px;color:var(--dim);font-size:15px}
-.grid{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
-.grid.live{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+footer{background:var(--black);color:var(--dim);font:400 14px/1.6 'Silkscreen',monospace;text-align:center;padding:26px 16px 34px}
+footer b{color:var(--gold);font-weight:400}
+#say{position:fixed;z-index:60;left:50%;bottom:22px;transform:translateX(-50%);background:var(--gold);color:#1a0f00;font:400 15px/1.2 'Silkscreen',monospace;padding:12px 16px;box-shadow:0 0 0 3px var(--black);max-width:92vw}
 
-/* cards */
-.card{display:flex;flex-direction:column;text-decoration:none;background:var(--bg2);border-radius:4px;padding:10px;transition:transform .15s steps(3)}
-.card:hover{transform:translateY(-4px)}
-.scr{position:relative;aspect-ratio:4/3;border-radius:10px/14px;overflow:hidden;background:#07040f;box-shadow:inset 0 0 0 4px #07040f,inset 0 0 28px rgba(0,0,0,.6)}
-.scr .world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
-.scr .ico{position:absolute;z-index:1;top:50%;left:50%;height:54%;width:auto;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;box-shadow:0 8px 0 rgba(0,0,0,.45),0 0 0 3px #07040f,0 0 0 5px rgba(255,255,255,.14);transition:transform .2s steps(3),box-shadow .2s steps(3)}
-.card.on .ico{transform:translate(-50%,-56%) scale(1.04);box-shadow:0 12px 0 rgba(0,0,0,.4),0 0 0 3px #07040f,0 0 0 5px var(--gold)}
-.card.on{--line:var(--gold)}
-.card.on .go span:first-child{animation:blink 1s steps(1) infinite}
-.scr .pwr{position:absolute;z-index:2;right:10px;bottom:9px;width:6px;height:6px;background:#3a2a63}
-.card.on .scr .pwr{background:#58f29a;box-shadow:0 0 6px #58f29a}
-.scr::after{content:"";position:absolute;z-index:3;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 4px),radial-gradient(ellipse at 50% 45%,transparent 60%,rgba(0,0,0,.45));pointer-events:none}
-.tag{position:absolute;z-index:4;top:10px;left:10px;z-index:1;font:400 11px 'Silkscreen',monospace;padding:4px 7px;background:#58f29a;color:#04210f}
-.tag.w{background:var(--gold);color:#1a0f00}
-.meta{padding:12px 4px 4px;display:flex;flex-direction:column;gap:4px;flex:1}
-.name{font:700 22px/1.05 'Pixelify Sans',monospace;color:var(--ink)}
-.live .name{font-size:clamp(24px,3vw,30px)}
-.desc{color:var(--dim);font-size:15px;line-height:1.35}
-.go{margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:400 12px 'Silkscreen',monospace;color:var(--gold)}
-.go span:first-child{white-space:nowrap;flex:none}
-.card.soon{cursor:default}
-.card.soon .go span:first-child{color:#b9addf;animation:none}
-.go span:last-child{color:#8c80b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.empty{color:var(--dim);padding:20px 0;display:none}
-footer{font:400 12px 'Silkscreen',monospace;color:#8c80b5;text-align:center;padding:30px 16px 40px}
-@media(prefers-reduced-motion:reduce){.bulbs i,.card.on .go span:first-child{animation:none}.card,.scr .ico{transition:none}}
-.hint{font:400 11px 'Silkscreen',monospace;color:#8c80b5;margin:-8px 0 14px}
-@media(hover:none){.hint{display:none}}
-@media(max-width:600px){.bar{flex-wrap:nowrap}#q{flex:1;width:auto}#snd{min-width:0;padding:0 12px;font-size:12px}}
+@media(max-width:1080px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid.kits{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ body{background-size:192px}
+ .counter .band{gap:8px}.key{font-size:14px;padding:0 12px}
+ #find{display:inline-flex}#q{display:none;order:9;width:100%;flex:none}#q.open{display:block}
+ .floor{padding-top:16px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.cab{margin:7px 6px;box-shadow:0 0 0 3px var(--side),0 0 0 6px var(--black),0 11px 0 3px rgba(7,4,15,.6)}
+ .sign{font-size:24px;min-height:62px;padding:6px}
+ .desc{font-size:20px;padding:10px 10px 12px;line-height:1.1}.cab:not(.big):not(.kit) .desc .l{display:none}.cab:not(.big) .desc .s{display:inline}
+ .deck{padding:9px;gap:8px}.cab:not(.big) .stick{display:none}.cab:not(.big):not(.kit) .go{flex:1;padding:0 8px}
+ .cab.big{display:flex}.big .scr{aspect-ratio:16/10;min-height:0;border-right:0;border-bottom:4px solid var(--black)}.big .scr .ico{width:36%}
+ .big .sign{font-size:42px;min-height:0;padding:10px 12px 12px}.big .desc{font-size:22px;padding:12px}.big .deck{padding:10px 12px;gap:10px}.big .stick{width:34px;height:34px}.big .go{font-size:18px;min-height:48px;padding:0 30px}.big .share{width:48px;min-height:48px}
+ .big .scr{order:1}.big .desc{order:2}.big .deck{order:3}
+ .grid.kits{grid-template-columns:minmax(0,1fr)}.kit .sign{font-size:28px;min-height:52px}
+}
+@media(max-width:370px){.key{font-size:12px;padding:0 8px}.key.sq{width:42px}.counter .band{gap:6px}.cab:not(.big) .share{width:40px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cab,.scr .ico{transition:none}}
 </style>
 </head>
 <body>
-<div class="band">
-  <header class="marquee px">
-    <div class="bulbs t" aria-hidden="true"></div>
-    <img class="logo" src="logo.png?v=2" alt="" width="96" height="96">
-    <h1>THE ARCADE</h1>
-    <p class="sub">Every game, one cabinet · <b>victorianuestra.com</b></p>
-    <div class="bulbs b" aria-hidden="true"></div>
-  </header>
+<header class="hero" id="hero"><h1 class="vh">The Arcade</h1><canvas id="room" aria-hidden="true"></canvas></header>
 
+<div class="counter"><div class="band">
   <div class="tabs" role="tablist" aria-label="Games or media kits">
-    <button class="tab" role="tab" id="t-live" aria-controls="s-live" aria-selected="true">Games</button>
-    <button class="tab" role="tab" id="t-media" aria-controls="s-media" aria-selected="false" tabindex="-1">Media kits</button>
+    <button class="key" role="tab" id="t-live" aria-controls="s-live" aria-selected="true">Games</button>
+    <button class="key" role="tab" id="t-media" aria-controls="s-media" aria-selected="false" tabindex="-1">Media kits</button>
   </div>
+  <input id="q" type="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off">
+  <button class="key sq" id="find" aria-label="Find a game" aria-expanded="false" aria-controls="q"><svg viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M3 0h3v1H3zM2 1h1v1H2zM6 1h1v1H6zM1 2h1v3H1zM7 2h1v3H7zM2 5h1v1H2zM6 5h1v1H6zM3 6h3v1H3zM7 6h1v1H7zM8 7h1v1H8zM9 8h1v2H9zM8 8h1v1H8z"/></svg></button>
+  <button class="key sq" id="snd" aria-pressed="true"></button>
+</div></div>
 
-  <div class="bar">
-    <input id="q" type="search" placeholder="Find a game…" aria-label="Find a game" autocomplete="off">
-    <button class="chip" id="snd" aria-pressed="true">♪ ON</button>
-  </div>
-
+<main class="band floor">
   <section id="s-live" role="tabpanel" aria-labelledby="t-live">
-    <h2><span class="dot g"></span>Now playing</h2>
-    <p class="note">Playable on any phone. Share these links with anyone.</p>
-    <p class="hint">← → to pick · Enter to play</p>
-    <div class="grid live" id="live"></div>
+    <h2 class="vh">Games</h2>
+    <div class="grid" id="live"></div>
     <p class="empty" id="none">No game by that name yet.</p>
   </section>
-
   <section id="s-media" role="tabpanel" aria-labelledby="t-media" hidden>
-    <h2><span class="dot"></span>Media kits</h2>
-    <p class="note">Trailers, screenshots, logos and ready-to-use copy.</p>
+    <h2 class="vh">Media kits</h2>
     <div class="grid kits" id="kits"></div>
     <p class="empty" id="nokit">No media kit by that name yet.</p>
   </section>
-
-</div>
+</main>
+<footer><b>A MEXGAMING ARCADE</b><br><span id="count"></span></footer>
+<div id="say" role="status" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
-<footer>Insert coin to continue · <span id="count"></span></footer>
 
 <script type="module">
 import { play, setSound, soundIsOn, fireworkAt, burstAt, irisTo } from "./arcade-fx.js";
 import { mountCabinets } from "./cabinets.js";
+import { mountHero, carpet } from "./hero.js";
+// d: full line. t: short line for phones. c: the cabinet's colour. added: shows NEW for two weeks. The first game gets the big cabinet.
 const games=[
- {n:"SILENT NIGHT '96",d:'Start over your own town, then fly the world map city to city and beat the sunrise.',i:'silentnight96',live:'https://silentnight.victorianuestra.com'},
- {n:'RETROKINGS: DAILY GRIND',d:'Scale it, print it, ship it. Run a design studio and your own streetwear brand.',i:'dailygrind',live:'https://dailygrind.victorianuestra.com'},
- {n:"KORY'S BIG WATER",d:'Fly a seaplane to 19 rivers, lakes and deep-sea spots. 57 fish to land, and you never see them coming.',i:'korysbigwater',live:'https://korysbigwater.victorianuestra.com'},
- {n:'TOP SHELF',d:'Weigh it, bag it, make the rush. One long weekend behind the counter in 1996.',i:'topshelf',live:'https://topshelf.victorianuestra.com'},
- {n:'GOLFFELLAS',d:'Cart Path Only: Arizona. The crew takes on the three-hole Arizona Desert Cup, or races the clock in Cart Dash.',i:'golffellas',live:'https://golffellas.victorianuestra.com'},
- {n:"OPEN HOUSE '96",d:'Stage the house, catch the dog, start a bidding war. Lauren has four houses to sell.',i:'openhouse96',live:'https://openhouse96.victorianuestra.com'},
- {n:'FLOODED LA',d:'Outrun the flood. Beat the bell. Rain-soaked Downtown LA.',i:'floodedla',live:'https://floodedla.victorianuestra.com'},
- {n:'The Fernando Mendoza Experience',d:'Rookie quarterback, big Las Vegas week: media, Mom, the playbook, the Strip, then Sunday. Unofficial fan game.',i:'mendoza',live:'https://mendozaexperience.victorianuestra.com'},
- {n:"Cleeroy's Cock Fight Club",d:'Two X profiles step into the ring. The AI does the fighting.',i:'cockfightclub',live:'https://cleeroysfightclub.victorianuestra.com'}
+ {n:"SILENT NIGHT '96",d:'Start over your own town, then fly the world map city to city and beat the sunrise.',t:'Fly Santa home by sunrise.',i:'silentnight96',c:'#6fa8ff',live:'https://silentnight.victorianuestra.com'},
+ {n:'RETROKINGS: DAILY GRIND',d:'Scale it, print it, ship it. Run a design studio and your own streetwear brand.',t:'Run a design studio and your own streetwear brand.',i:'dailygrind',c:'#e0303a',added:'2026-12-24',live:'https://dailygrind.victorianuestra.com'},
+ {n:"KORY'S BIG WATER",d:'Fly a seaplane to 19 rivers, lakes and deep-sea spots. 57 fish to land, and you never see them coming.',t:'19 waters. 57 fish. You never see them coming.',i:'korysbigwater',c:'#ff8a3d',added:'2026-12-23',live:'https://korysbigwater.victorianuestra.com'},
+ {n:'TOP SHELF',d:'Weigh it, bag it, make the rush. One long weekend behind the counter in 1996.',t:'Weigh it, bag it, make the rush.',i:'topshelf',c:'#ff4f9a',added:'2026-12-22',live:'https://topshelf.victorianuestra.com'},
+ {n:'GOLFFELLAS',d:'Cart Path Only: Arizona. The crew takes on the three-hole Arizona Desert Cup, or races the clock in Cart Dash.',t:'Three holes in the Arizona desert.',i:'golffellas',c:'#4fb04a',live:'https://golffellas.victorianuestra.com'},
+ {n:"OPEN HOUSE '96",d:'Stage the house, catch the dog, start a bidding war. Lauren has four houses to sell.',t:'Stage it, show it, start a bidding war.',i:'openhouse96',c:'#4fb8f0',live:'https://openhouse96.victorianuestra.com'},
+ {n:'FLOODED LA',d:'Outrun the flood. Beat the bell. Rain-soaked Downtown LA.',t:'Outrun the flood. Beat the bell.',i:'floodedla',c:'#ffc83d',live:'https://floodedla.victorianuestra.com'},
+ {n:'The Fernando Mendoza Experience',d:'Rookie quarterback, big Las Vegas week: media, Mom, the playbook, the Strip, then Sunday. Unofficial fan game.',t:'A rookie QB takes on Las Vegas. Unofficial fan game.',i:'mendoza',c:'#a88aff',live:'https://mendozaexperience.victorianuestra.com'},
+ {n:"Cleeroy's Cock Fight Club",d:'Two X profiles step into the ring. The AI does the fighting.',t:'Two X profiles. One ring. The AI fights.',i:'cockfightclub',c:'#d8662c',live:'https://cleeroysfightclub.victorianuestra.com'}
 ];
 // media kits: `press` is the kit page, `trailer` and `zip` are files inside it
 const kits=[
@@ -182,83 +180,95 @@ const kits=[
  {n:'The Fernando Mendoza Experience',i:'mendoza',press:'https://mendozaexperience.victorianuestra.com/press/',has:'14 screenshots, logo, key art, banner, fact sheet. Unofficial fan game.',trailer:'trailer.mp4',zip:'fernando-mendoza-experience-press-kit.zip'},
  {n:"Cleeroy's Cock Fight Club",i:'cockfightclub',press:'https://cleeroysfightclub.victorianuestra.com/press/',has:'6 screenshots, the roosters, logo, key art, fact sheet',trailer:'trailer.mp4'}
 ];
+const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const host=u=>u.replace(/^https:\/\//,'');
-const card=g=>`<a class="card px${g.check?' soon':''}" href="${esc(g.live)}"${g.check?' aria-disabled="true"':''} data-scene="${esc(g.i)}" data-n="${esc(g.n.toLowerCase())} ${esc(g.d.toLowerCase())}">
- <div class="scr"><img class="ico" src="icons/${g.i}.png?v=2" alt="${esc(g.n)} icon" width="180" height="180"><i class="pwr"></i></div>
- <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.d)}</span>
- <span class="go"><span>${g.check?'OPENING SOON':'▶ PLAY'}</span><span>${g.check?'':esc(host(g.live))}</span></span></div></a>`;
-const grid=document.getElementById('live');
-grid.innerHTML=games.map(card).join('');
-const kitGrid=document.getElementById('kits');
-kitGrid.innerHTML=kits.map(g=>`<article class="kit px" data-n="${esc(g.n.toLowerCase())}">
- <a class="cover" href="${esc(g.press)}" tabindex="-1" aria-hidden="true"><img src="kits/${g.i}.webp" alt="" width="720" height="405" loading="lazy"></a>
- <div class="meta"><span class="name">${esc(g.n)}</span><span class="desc">${esc(g.has)}</span>
- <div class="acts"><a class="main" href="${esc(g.press)}" aria-label="Open the ${esc(g.n)} media kit">Open kit</a><a href="${esc(g.press+g.trailer)}" aria-label="Watch the ${esc(g.n)} trailer">Trailer</a>${g.zip?`<a href="${esc(g.press+g.zip)}" aria-label="Download the ${esc(g.n)} media kit">Download</a>`:''}</div></div></article>`).join('');
-document.getElementById('count').textContent=games.length+' games · '+kits.length+' media kits';
-// a game with `check` (a small image on its own site) says OPENING SOON until that site answers, then opens by itself
-games.forEach((g,i)=>{ if(!g.check) return;
-  const c=grid.children[i], im=new Image();
-  im.onload=()=>{c.classList.remove('soon');c.removeAttribute('aria-disabled');const s=c.querySelectorAll('.go span');s[0].textContent='▶ PLAY';s[1].textContent=host(g.live)};
-  im.src=g.live+g.check;
-});
-for(const b of document.querySelectorAll('.bulbs'))b.innerHTML='<i></i>'.repeat(18);
+const pix=(d,s)=>`<svg viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+const SHARE=pix('M4 0h2v6H4zM3 1h1v1H3zM6 1h1v1H6zM2 2h1v1H2zM7 2h1v1H7zM1 5h2v1H2v3h6V6H7V5h2v5H1z',10);
+const ON=pix('M0 3h2v4H0zM2 2h1v6H2zM3 1h1v8H3zM4 0h1v10H4zM6 3h1v4H6zM8 1h1v8H8z',10), OFF=pix('M0 3h2v4H0zM2 2h1v6H2zM3 1h1v8H3zM4 0h1v10H4zM6 3h1v1H6zM9 3h1v1H9zM7 4h2v2H7zM6 6h1v1H6zM9 6h1v1H9z',10);
+const STICK='<svg class="stick" viewBox="0 0 17 17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#07040f" d="M0 12h17v4H0z"/><path fill="#4a2f80" d="M1 13h15v2H1z"/><path fill="#c6bce6" d="M4 6h1v7H4z"/><path fill="#d4202c" d="M3 2h3v1H3zM2 3h5v3H2zM3 6h3v1H3z"/><path fill="#ff9c9c" d="M3 3h1v1H3z"/><path fill="var(--c)" d="M9 11h2v2H9zM13 11h2v2h-2z"/></svg>';
+document.body.style.setProperty('--carpet',`url(${carpet()})`);
 
-// living cabinet screens (cabinets.js); a select blip when one powers up under the pointer or keyboard
+const isNew=g=>g.added&&Date.now()-Date.parse(g.added)<14*864e5;
+const grid=$('live'), kitGrid=$('kits');
+grid.innerHTML=games.map((g,i)=>`<article class="cab${i?'':' big'}${g.check?' soon':''}" style="--c:${g.c}" data-scene="${esc(g.i)}" data-n="${esc((g.n+' '+g.d).toLowerCase())}">
+ ${i?`<h3 class="sign">${esc(g.n)}</h3>`:''}<div class="scr"><img class="ico" src="icons/${g.i}.png?v=2" alt="" width="180" height="180">${isNew(g)?'<span class="new">NEW</span>':''}</div>${i?'':`<h3 class="sign">${esc(g.n)}</h3>`}
+ <p class="desc"><span class="l">${esc(g.d)}</span><span class="s">${esc(i?g.t:'')}</span></p>
+ <div class="deck">${STICK}<button class="key sq share" data-i="${i}" aria-label="Share ${esc(g.n)}">${SHARE}</button><a class="go" href="${esc(g.live)}" aria-label="Play ${esc(g.n)}">${g.check?'SOON':'PLAY'}</a></div></article>`).join('');
+const colour=Object.fromEntries(games.map(g=>[g.i,g.c]));
+kitGrid.innerHTML=kits.map(g=>`<article class="cab kit" style="--c:${colour[g.i]||'#6fa8ff'}" data-n="${esc(g.n.toLowerCase())}">
+ <h3 class="sign">${esc(g.n)}</h3><a class="cover" href="${esc(g.press)}" tabindex="-1" aria-hidden="true"><img src="kits/${g.i}.webp" alt="" width="720" height="405" loading="lazy"></a>
+ <p class="desc">${esc(g.has)}</p>
+ <div class="deck"><a class="key main" href="${esc(g.press)}" aria-label="Open the ${esc(g.n)} media kit">Open kit</a><a class="key" href="${esc(g.press+g.trailer)}" aria-label="Watch the ${esc(g.n)} trailer">Trailer</a>${g.zip?`<a class="key" href="${esc(g.press+g.zip)}" aria-label="Download the ${esc(g.n)} media kit">Download</a>`:''}</div></article>`).join('');
+$('count').textContent=games.length+' games · '+kits.length+' media kits';
+const cabs=[...grid.children];
+
+// a game with `check` (a small image on its own site) says SOON until that site answers, then opens by itself
+games.forEach((g,i)=>{ if(!g.check) return; const im=new Image(); im.onload=()=>{cabs[i].classList.remove('soon');cabs[i].querySelector('.go').textContent='PLAY'}; im.src=g.live+g.check; });
+
+// the room up top: tap a cabinet to walk over to it
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches, mouse=matchMedia('(hover: hover)').matches;
+const room=mountHero($('room'),games,i=>{ play('hap-click',.4); pick('t-live'); $('q').value=''; filter(); cabs[i].querySelector('.go').focus({preventScroll:true}); cabs[i].scrollIntoView({block:'center',behavior:calm?'auto':'smooth'}); });
+
+// living screens (cabinets.js); a select blip when one lights up under the pointer or keyboard
 let blipAt=0;
-mountCabinets(grid.querySelectorAll('.card'),()=>{const n=performance.now(); if(n-blipAt>120&&matchMedia('(hover: hover)').matches){blipAt=n;play('hap-select',.3)}});
+mountCabinets(cabs,c=>{ if(mouse) room.mark(cabs.indexOf(c)); const n=performance.now(); if(n-blipAt>120&&mouse){blipAt=n;play('hap-select',.3)} });
 
-// arrow keys move between cabinets, like a game-select screen
+// arrow keys walk to the nearest cabinet that way
 grid.addEventListener('keydown',e=>{
-  const cs=[...grid.querySelectorAll('.card')].filter(c=>c.style.display!=='none'), i=cs.indexOf(document.activeElement);
-  if(i<0) return;
-  const cols=Math.max(1,cs.filter(c=>c.offsetTop===cs[0].offsetTop).length);
-  const d={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key]; if(!d) return;
-  const n=cs[i+d]; if(n){e.preventDefault();n.focus()}
+  const d={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key], from=e.target.closest('.cab'); if(!d||!from) return;
+  const mid=c=>{const r=c.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}, [x,y]=mid(from); let best=null,score=1e9;
+  for(const c of cabs){ if(c===from||c.style.display==='none') continue; const [a,b]=mid(c), along=(a-x)*d[0]+(b-y)*d[1], off=Math.abs((a-x)*d[1])+Math.abs((b-y)*d[0]); if(along<40) continue; const s=along+off*2; if(s<score){score=s;best=c} }
+  if(best){e.preventDefault();best.querySelector('.go').focus()}
 });
 
 // search
-const q=document.getElementById('q'), none=document.getElementById('none'), nokit=document.getElementById('nokit');
-q.addEventListener('input',()=>{
+const q=$('q'), none=$('none'), nokit=$('nokit');
+function filter(){
   const t=q.value.trim().toLowerCase();
-  for(const [g,msg] of [[grid,none],[kitGrid,nokit]]){
-    let shown=0;
-    for(const c of g.children){const ok=!t||c.dataset.n.includes(t); c.style.display=ok?'':'none'; shown+=ok}
-    msg.style.display=shown?'none':'block';
-  }
-});
+  for(const [g,msg] of [[grid,none],[kitGrid,nokit]]){ let shown=0; for(const c of g.children){const ok=!t||c.dataset.n.includes(t); c.style.display=ok?'':'none'; shown+=ok} msg.style.display=shown?'none':'block'; }
+}
+q.addEventListener('input',filter);
+$('find').addEventListener('click',()=>{const o=q.classList.toggle('open'); $('find').setAttribute('aria-expanded',o); play('hap-click',.4); if(o) q.focus(); else {q.value='';filter()}});
 
 // tabs; /#media opens straight on the media kits
-const tabs=[...document.querySelectorAll('.tab')];
-const pick=(id,focus)=>{for(const t of tabs){const on=t.id===id; t.setAttribute('aria-selected',on); t.tabIndex=on?0:-1; document.getElementById(t.getAttribute('aria-controls')).hidden=!on; if(on&&focus)t.focus()}};
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function pick(id){for(const t of tabs){const on=t.id===id; t.setAttribute('aria-selected',on); t.tabIndex=on?0:-1; $(t.getAttribute('aria-controls')).hidden=!on}}
 const fromHash=()=>pick(location.hash==='#media'?'t-media':'t-live');
 for(const t of tabs) t.addEventListener('click',()=>{play('hap-click',.4);pick(t.id);history.replaceState(null,'',t.id==='t-media'?'#media':location.pathname)});
 document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;e.preventDefault();const n=tabs.find(t=>t!==document.activeElement);n.click();n.focus()});
 addEventListener('hashchange',fromHash); fromHash();
 
-// sound toggle
-const snd=document.getElementById('snd');
-const paint=()=>{snd.setAttribute('aria-pressed',soundIsOn());snd.textContent=soundIsOn()?'♪ ON':'♪ OFF';snd.setAttribute('aria-label',soundIsOn()?'Sound on':'Sound off')};
-paint();
-snd.addEventListener('click',()=>{setSound(!soundIsOn());paint();play('hap-click')});
+// sound
+const snd=$('snd');
+const paint=()=>{const on=soundIsOn();snd.setAttribute('aria-pressed',on);snd.innerHTML=on?ON:OFF;snd.setAttribute('aria-label',on?'Sound is on':'Sound is off')};
+paint(); snd.addEventListener('click',()=>{setSound(!soundIsOn());paint();play('hap-click')});
+
+// share a game's link
+let hush; const say=m=>{$('say').textContent=m;$('say').hidden=false;clearTimeout(hush);hush=setTimeout(()=>$('say').hidden=true,2200)};
+grid.addEventListener('click',async e=>{
+  const b=e.target.closest('.share'); if(!b) return; const g=games[b.dataset.i]; play('hap-click',.4);
+  if(navigator.share&&!mouse){ try{await navigator.share({title:g.n,text:g.d,url:g.live})}catch{} return; }
+  try{await navigator.clipboard.writeText(g.live);say('Link copied: '+g.n)}catch{say(g.live.replace('https://',''))}
+});
 
 // insert coin: a burst on the cabinet, then the iris closes on it and the game loads
 let going=false;
 grid.addEventListener('click',e=>{
-  const a=e.target.closest('a.card'); if(!a||!a.classList.contains('soon')&&(e.metaKey||e.ctrlKey||e.shiftKey||e.button)) return;
-  e.preventDefault(); if(a.classList.contains('soon')){play('hap-click',.4);return} if(going) return; going=true;
-  const r=a.querySelector('.ico').getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+  const a=e.target.closest('a.go'); if(!a) return; const c=a.closest('.cab');
+  if(c.classList.contains('soon')){e.preventDefault();play('hap-click',.4);return}
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
+  e.preventDefault(); if(going) return; going=true;
+  const r=c.querySelector('.ico').getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
   play('hap-coin',.5); burstAt(x,y);
   setTimeout(()=>{play('hap-start',.5);irisTo(x,y,()=>{going=false;location.href=a.href},.5)},320);
 });
 addEventListener('pageshow',()=>{going=false});
 
-// fireworks over the marquee: two on arrival, one per tap
-const mq=document.querySelector('.marquee');
-const boom=(k,side)=>{const r=mq.getBoundingClientRect();const f=side===undefined?.15+.7*Math.random():side;fireworkAt(r.left+r.width*f,r.top+r.height*.4,k)};
-let k=0;
-mq.addEventListener('click',()=>{play('hap-boom',.4);boom(k++)});
-setTimeout(()=>boom(k++,.1),400); setTimeout(()=>boom(k++,.9),1100);
+// fireworks over the sign: two on arrival, one per tap
+let k=0; const hero=$('hero');
+const boom=f=>{const r=hero.getBoundingClientRect();fireworkAt(r.left+r.width*(f??.15+.7*Math.random()),r.top+r.height*.3,k++)};
+hero.addEventListener('click',()=>{play('hap-boom',.4);boom()});
+setTimeout(()=>boom(.12),400); setTimeout(()=>boom(.88),1100);
 </script>
 </body>
 </html>

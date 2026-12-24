@@ -480,7 +480,7 @@ function show(c) {
 }
 
 /** Put a scene in each card that has one. onPower(card) is called when a cabinet powers up. */
-export function mountCabinets(cards, onPower) {
+export function mountCabinets(cards, onPower) {   // cards: the .cab elements
   for (const card of cards) {
     const id = card.dataset.scene; if (!SCENES[id]) continue;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.className = "world"; cv.setAttribute("aria-hidden", "true");
@@ -489,8 +489,8 @@ export function mountCabinets(cards, onPower) {
     cabs.push(c);
     const set = on => { if (on === c.hot) return; c.hot = on; c.want = on ? 1 : 0.25; card.classList.toggle("on", on); if (on && onPower) onPower(card); kick(); };
     c.set = set;
-    if (hoverable) { card.addEventListener("pointerenter", () => set(true)); card.addEventListener("pointerleave", () => { if (document.activeElement !== card) set(false); }); }
-    card.addEventListener("focus", () => set(true)); card.addEventListener("blur", () => set(false));
+    if (hoverable) { card.addEventListener("pointerenter", () => set(true)); card.addEventListener("pointerleave", () => { if (!card.contains(document.activeElement)) set(false); }); }
+    card.addEventListener("focusin", () => set(true)); card.addEventListener("focusout", () => set(false));
     show(c);
   }
   if (calm) { for (const c of cabs) { c.v = 1; c.t = 1.2; show(c); } return; }
